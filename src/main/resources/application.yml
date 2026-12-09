@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: research-agent
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      # 모델 변경: 환경변수 SPRING_AI_OPENAI_CHAT_MODEL 또는 아래 값 설정 (도구 호출 지원 모델 필요)
+      # chat:
+      #   model: gpt-4.1-mini
+      timeout: 60s
+      max-retries: 1
+    tools:
+      limits:
+        # 애플리케이션 예산(research.agent.max-tool-calls)이 1차 제어, 아래는 프레임워크 안전망
+        max-total-tool-calls: 40
+        on-limit-exceeded: RETURN_ERROR_RESPONSE
+
+research:
+  agent:
+    max-tool-calls: 12
+    max-model-calls: 20
+    timeout: 120s
+    final-answer-reserve: 30s
+    max-concurrent-runs: 4
+    max-stored-runs: 100
+  web-search:
+    base-url: https://api.tavily.com
+    api-key: ${TAVILY_API_KEY:}
+    max-results: 5
+  github:
+    base-url: https://api.github.com
+    token: ${GITHUB_TOKEN:}
+    max-results: 5
+    max-file-chars: 12000
+  http:
+    connect-timeout: 5s
+    read-timeout: 15s
+    max-retries: 1
+    retry-backoff: 500ms
+    max-page-chars: 8000
+    max-response-bytes: 2097152
+    max-redirects: 5
+    user-agent: SpringAIResearchAgent/0.1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    com.example.research: INFO

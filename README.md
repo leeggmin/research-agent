@@ -1,0 +1,96 @@
+# Research Agent — V1 Single Agent with Tools
+
+Spring AI 기반 **도구 기반 단일 에이전트**입니다. LLM이 웹 검색·문서 조회·GitHub 조회 도구를 스스로 선택해 반복 실행하고, 출처가 포함된 한국어 Markdown 보고서를 반환합니다. 애플리케이션은 실행 한도, 시간 제한, 오류 처리, 출처 검증을 담당합니다.
+
+## 기술 스택
+
+| 항목 | 버전/선택 |
+|---|---|
+| Java | 21 (Gradle toolchain) |
+| Spring Boot | 4.2.0 |
+| Spring AI | 2.1.0 (BOM) |
+| LLM | OpenAI (`spring-ai-starter-model-openai`) |
+| 웹 검색 | Tavily Search API (`WebSearchService` 인터페이스로 교체 가능) |
+| 웹 문서 읽기 | Spring `RestClient` + Jsoup |
+| GitHub | GitHub REST API (읽기 전용) |
+| 관측 | Spring Boot Actuator, Micrometer |
+
+## 실행
+
+```powershell
+$env:OPENAI_API_KEY = "<OpenAI API 키>"
+$env:TAVILY_API_KEY = "<Tavily API 키>"        # 없으면 searchWeb 도구가 오류를 반환하고 나머지 도구만 사용
+$env:GITHUB_TOKEN   = "<선택: GitHub 토큰>"     # 없으면 비인증 요청(시간당 호출 제한 낮음)
+$env:SPRING_AI_OPENAI_CHAT_MODEL = "<선택: 모델명>"  # 도구 호출을 지원하는 모델
+
+.\gradlew.bat bootRun
+```
+
+API 키는 환경변수로만 전달하고 Git에 커밋하지 않습니다.
+
+### 요청 예시
+
+```powershell
+$body = [Text.Encoding]::UTF8.GetBytes('{"query":"Spring AI와 LangChain4j의 모델 지원, MCP 연동, 에이전트 구현 방식을 비교해 줘"}')
+Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType 'application/json; charset=utf-8' -Body $body
+```
+
+| API | 설명 |
+|---|---|
+| `POST /api/research` | 조사 실행 (동기). 요청: `{"query": "..."}` |
+| `GET /api/research/{runId}` | 최근 실행 결과 조회 (메모리 저장, 최대 100건) |
+| `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭 |
+
+응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
+
+## 구조
+
+```text
+src/main/java/com/example/research/
+├── controller/  ResearchController          REST API
+├── agent/       ResearchAgent               실행 제어(시간 제한, 동시 실행 제한, 결과 정리)
+│                AgentGuardAdvisor           도구 루프 내부의 매 모델 호출마다 한도 검사·호출/토큰 측정
+├── tool/        ResearchTools               @Tool: searchWeb, readWebPage, searchGitHub, readGitHubFile
+├── service/     TavilyWebSearchService, WebPageReader, GitHubService,
+│                UrlSafetyValidator(SSRF), ExternalCallExecutor(재시도), ReportService
+├── state/       ResearchRunState(실행 상태·예산), ResearchRunRepository(메모리)
+├── config/      AgentConfig, ResearchProperties
+└── dto/         요청·응답 객체
+src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
+```
+
+### 에이전트 루프
+
+1. `ChatClient`에 시스템 지침, 사용자 요청, 실행 단위 도구(`ResearchTools`)를 등록하고 호출합니다.
+2. Spring AI 2.x의 `ToolCallingAdvisor`가 "모델 호출 → 도구 실행 → 결과를 대화에 추가 → 모델 재호출"을 도구 호출이 없을 때까지 반복합니다. 다음 도구 선택과 종료 판단은 LLM이 합니다(별도 Planner 없음).
+3. `AgentGuardAdvisor`(order `HIGHEST_PRECEDENCE + 1000`, 즉 도구 루프 내부)가 매 모델 호출 전 시간·호출 한도를 검사하고 호출 후 사용량을 기록합니다.
+4. 최종 응답은 `ReportService`가 후처리합니다: 실제 조회한 출처 목록을 덧붙이고, 조회하지 않은 URL 인용을 `unverifiedCitations`로 분리합니다.
+
+### 실행 제어 (`application.yml`의 `research.agent.*`)
+
+| 설정 | 기본값 | 동작 |
+|---|---|---|
+| `max-tool-calls` | 12 | 초과 호출은 실행하지 않고 `BUDGET_EXHAUSTED` 결과로 "지금까지 정보로 보고서 작성"을 지시 → `PARTIAL` |
+| `max-model-calls` | 20 | 초과 시 루프 중단, 확보한 정보로 부분 보고서 생성 → `PARTIAL` |
+| `timeout` | 120s | 초과 시 실행 취소, 부분 보고서 반환 → `PARTIAL` |
+| `final-answer-reserve` | 30s | 제한 시간 중 이 시간은 보고서 작성용으로 남기고 이후 도구 호출을 거절 |
+| `max-concurrent-runs` | 4 | 초과 요청은 `429` |
+
+외부 API는 `research.http.*`의 타임아웃과 제한된 재시도(기본 1회, 네트워크 오류·5xx·429만)를 적용합니다. Spring AI의 `spring.ai.tools.limits.*`는 프레임워크 차원의 안전망으로 설정되어 있습니다.
+
+### 보안
+
+- 도구 결과는 신뢰할 수 없는 데이터로 표시(`notice`)하고, 시스템 지침에서 외부 데이터 내 지시문을 따르지 않도록 명시합니다.
+- `readWebPage`: HTTP(S)·기본 포트만 허용, 사용자 정보 포함 URL 차단, 루프백·사설망·링크 로컬(클라우드 메타데이터)·CGNAT·ULA 등으로 해석되는 호스트 차단. 리디렉션은 자동으로 따르지 않고 매 단계 재검증하며 응답 크기를 제한합니다. DNS 재바인딩은 완전히 막지 못하므로 운영 환경에서는 egress 프록시/네트워크 정책을 함께 사용하세요.
+- 모든 도구는 읽기 전용이며 파일 저장·명령 실행 도구는 제공하지 않습니다. 보고서는 API 응답으로만 반환합니다.
+- 오류 메시지의 API 키/토큰 패턴은 마스킹합니다.
+
+## 테스트
+
+```powershell
+.\gradlew.bat test
+```
+
+- `ResearchAgentTest`: 가짜 `ChatModel`로 도구 선택·반복·종료, 도구 호출 한도, 모델 호출 한도, 시간 초과, 모델 오류 처리 검증
+- `UrlSafetyValidatorTest`: SSRF 차단 규칙 검증
+- `ReportServiceTest`: 미검증 인용 분리, 부분 보고서 생성 검증

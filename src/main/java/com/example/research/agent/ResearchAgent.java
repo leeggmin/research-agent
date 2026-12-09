@@ -1,0 +1,218 @@
+package com.example.research.agent;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+
+import com.example.research.config.ResearchProperties;
+import com.example.research.dto.ResearchResponse;
+import com.example.research.dto.RunMetrics;
+import com.example.research.service.ReportService;
+import com.example.research.service.ReportService.FinalReport;
+import com.example.research.state.AgentLimitExceededException;
+import com.example.research.state.ResearchRunRepository;
+import com.example.research.state.ResearchRunState;
+import com.example.research.state.ResearchStatus;
+import com.example.research.state.StopReason;
+import com.example.research.state.ToolCallRecord;
+import com.example.research.tool.ResearchToolsFactory;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+
+/**
+ * V1 도구 기반 단일 에이전트. LLM이 도구 선택과 반복 여부를 결정하고(Spring AI ToolCallingAdvisor 루프), 애플리케이션은 호출 한도·시간
+ * 제한·오류 처리와 결과 정리를 책임진다.
+ */
+@Service
+public class ResearchAgent {
+
+    private static final Logger log = LoggerFactory.getLogger(ResearchAgent.class);
+    private static final Pattern SECRET = Pattern.compile("(sk-[A-Za-z0-9_\\-]{6,}|Bearer\\s+\\S+|gh[pousr]_[A-Za-z0-9]{6,})");
+
+    private final ChatClient chatClient;
+    private final ResearchToolsFactory toolsFactory;
+    private final ReportService reportService;
+    private final ResearchRunRepository repository;
+    private final ResearchProperties properties;
+    private final ExecutorService executor;
+    private final MeterRegistry meterRegistry;
+    private final Clock clock;
+    private final Resource systemPrompt;
+    private final Semaphore runPermits;
+
+    public ResearchAgent(ChatClient chatClient, ResearchToolsFactory toolsFactory, ReportService reportService,
+            ResearchRunRepository repository, ResearchProperties properties,
+            @Qualifier("researchAgentExecutor") ExecutorService executor, MeterRegistry meterRegistry, Clock clock,
+            @Value("classpath:prompts/research-agent-system.st") Resource systemPrompt) {
+        this.chatClient = chatClient;
+        this.toolsFactory = toolsFactory;
+        this.reportService = reportService;
+        this.repository = repository;
+        this.properties = properties;
+        this.executor = executor;
+        this.meterRegistry = meterRegistry;
+        this.clock = clock;
+        this.systemPrompt = systemPrompt;
+        this.runPermits = new Semaphore(Math.max(1, properties.agent().maxConcurrentRuns()));
+    }
+
+    public ResearchResponse research(String query) {
+        if (!runPermits.tryAcquire()) {
+            throw new TooManyConcurrentRunsException(properties.agent().maxConcurrentRuns());
+        }
+        try {
+            return run(query.strip());
+        }
+        finally {
+            runPermits.release();
+        }
+    }
+
+    private ResearchResponse run(String query) {
+        String runId = "research-" + UUID.randomUUID().toString().substring(0, 13);
+        ResearchRunState state = new ResearchRunState(runId, query, properties.agent(), clock);
+        log.info("[{}] 조사 시작 (maxToolCalls={}, timeout={})", runId, state.maxToolCalls(), properties.agent().timeout());
+
+        Future<ChatResponse> future = executor.submit(() -> chatClient.prompt()
+                .system(s -> s.text(systemPrompt)
+                        .param("maxToolCalls", state.maxToolCalls())
+                        .param("today", LocalDate.now(clock).toString()))
+                .user(query)
+                .tools(toolsFactory.create(state))
+                .advisors(new AgentGuardAdvisor(state))
+                .call()
+                .chatResponse());
+
+        ChatResponse chatResponse = null;
+        StopReason stopReason = null;
+        String reason = null;
+        String error = null;
+        try {
+            chatResponse = future.get(state.remainingTime().toMillis(), TimeUnit.MILLISECONDS);
+        }
+        catch (TimeoutException ex) {
+            state.cancel();
+            future.cancel(true);
+            stopReason = StopReason.TIMEOUT;
+            reason = "전체 실행 시간 제한(" + properties.agent().timeout().toSeconds() + "초)에 도달했습니다.";
+        }
+        catch (ExecutionException ex) {
+            AgentLimitExceededException limit = findLimitException(ex.getCause());
+            if (limit != null) {
+                stopReason = limit.reason();
+                reason = limit.getMessage();
+            }
+            else {
+                stopReason = StopReason.ERROR;
+                error = sanitize(ex.getCause());
+                reason = "모델 호출 중 오류가 발생했습니다.";
+                log.error("[{}] 조사 실패", runId, ex.getCause());
+            }
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            state.cancel();
+            future.cancel(true);
+            stopReason = StopReason.ERROR;
+            reason = error = "요청 처리 스레드가 중단되었습니다.";
+        }
+
+        String reportText = extractText(chatResponse);
+        ResearchStatus status;
+        FinalReport report;
+        if (stopReason == null && reportText != null) {
+            stopReason = state.isToolBudgetExhausted() ? StopReason.TOOL_BUDGET_EXHAUSTED : StopReason.FINISHED;
+            String notice = stopReason == StopReason.TOOL_BUDGET_EXHAUSTED
+                    ? "도구 사용 예산을 소진한 상태에서 작성된 보고서입니다. 일부 항목은 추가 확인이 필요할 수 있습니다."
+                    : null;
+            report = reportService.finalizeReport(state, reportText, notice);
+            status = stopReason == StopReason.FINISHED ? ResearchStatus.COMPLETED : ResearchStatus.PARTIAL;
+        }
+        else {
+            if (stopReason == null) {
+                stopReason = StopReason.ERROR;
+                reason = error = "모델이 빈 응답을 반환했습니다.";
+            }
+            report = reportService.buildPartialReport(state, reason);
+            status = stopReason == StopReason.ERROR ? ResearchStatus.FAILED : ResearchStatus.PARTIAL;
+        }
+
+        long durationMs = state.elapsedMillis();
+        RunMetrics metrics = new RunMetrics(durationMs, state.modelCalls(), state.toolCalls(), state.rejectedToolCalls(),
+                state.promptTokens(), state.completionTokens(), state.promptTokens() + state.completionTokens());
+        ResearchResponse response = new ResearchResponse(runId, status, stopReason, query, report.markdown(),
+                state.sources(), report.unverifiedCitations(), state.toolTrace(), metrics, error, state.startedAt());
+
+        repository.save(response);
+        recordMetrics(response);
+        log.info("[{}] 조사 종료 status={} stopReason={} durationMs={} modelCalls={} toolCalls={} rejected={} tokens={}",
+                runId, status, stopReason, durationMs, metrics.modelCalls(), metrics.toolCalls(),
+                metrics.rejectedToolCalls(), metrics.totalTokens());
+        return response;
+    }
+
+    private static String extractText(ChatResponse response) {
+        if (response == null) {
+            return null;
+        }
+        Generation generation = response.getResult();
+        if (generation == null || generation.getOutput() == null) {
+            return null;
+        }
+        String text = generation.getOutput().getText();
+        return text == null || text.isBlank() ? null : text;
+    }
+
+    private static AgentLimitExceededException findLimitException(Throwable throwable) {
+        for (Throwable t = throwable; t != null; t = t.getCause()) {
+            if (t instanceof AgentLimitExceededException limit) {
+                return limit;
+            }
+        }
+        return null;
+    }
+
+    private static String sanitize(Throwable throwable) {
+        if (throwable == null) {
+            return "알 수 없는 오류";
+        }
+        String message = throwable.getClass().getSimpleName()
+                + (throwable.getMessage() == null ? "" : ": " + throwable.getMessage());
+        message = SECRET.matcher(message).replaceAll("***");
+        return message.length() > 500 ? message.substring(0, 500) + "…" : message;
+    }
+
+    private void recordMetrics(ResearchResponse response) {
+        Timer.builder("research.agent.runs")
+                .tag("status", response.status().name())
+                .tag("stopReason", response.stopReason().name())
+                .register(meterRegistry)
+                .record(java.time.Duration.ofMillis(response.metrics().durationMs()));
+        meterRegistry.counter("research.agent.model.calls").increment(response.metrics().modelCalls());
+        meterRegistry.counter("research.agent.tokens", "type", "prompt").increment(response.metrics().promptTokens());
+        meterRegistry.counter("research.agent.tokens", "type", "completion")
+                .increment(response.metrics().completionTokens());
+        for (ToolCallRecord call : response.toolTrace()) {
+            meterRegistry.counter("research.agent.tool.calls", "tool", call.tool(), "outcome", call.outcome().name())
+                    .increment();
+        }
+    }
+}
