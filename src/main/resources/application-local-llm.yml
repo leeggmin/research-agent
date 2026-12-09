@@ -1,0 +1,18 @@
+# 로컬 OpenAI 호환 서버(vLLM, LM Studio 등)로 실행하는 프로필
+# 실행: .\gradlew.bat bootRun --args='--spring.profiles.active=local-llm'
+spring:
+  ai:
+    openai:
+      # Spring AI는 base-url을 그대로 사용하므로 /v1 까지 포함해야 한다.
+      base-url: ${LOCAL_LLM_BASE_URL:http://192.168.200.230:8002/v1}
+      # 인증이 없는 로컬 서버도 있지만 OpenAI 클라이언트에는 값이 필요하므로 임의 값을 기본으로 둔다.
+      api-key: ${LOCAL_LLM_API_KEY:local-llm}
+      timeout: 300s
+      chat:
+        model: ${LOCAL_LLM_MODEL:inkling-2-mini}
+
+research:
+  agent:
+    # 로컬 모델은 응답이 느릴 수 있어 실행 제한 시간을 늘린다.
+    timeout: 300s
+    final-answer-reserve: 60s

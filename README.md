@@ -27,6 +27,20 @@ $env:SPRING_AI_OPENAI_CHAT_MODEL = "<선택: 모델명>"  # 도구 호출을 지
 ```
 
 API 키는 환경변수로만 전달하고 Git에 커밋하지 않습니다.
+### 로컬 LLM으로 실행 (OpenAI 호환 서버)
+
+OpenAI 대신 vLLM, LM Studio 등 OpenAI 호환 API를 제공하는 로컬 서버를 사용하려면 `local-llm` 프로필로 실행합니다. 설정은 `src/main/resources/application-local-llm.yml`에 있으며, 이 프로필에서는 `OPENAI_API_KEY`가 필요 없습니다.
+
+```powershell
+$env:LOCAL_LLM_BASE_URL = "http://192.168.200.230:8002/v1"  # 선택: 기본값과 다를 때만 설정, /v1 까지 포함
+$env:LOCAL_LLM_MODEL    = "inkling-2-mini"                  # 선택: 서버의 /v1/models 에 표시되는 모델 ID
+$env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
+
+.\gradlew.bat bootRun --args='--spring.profiles.active=local-llm'
+```
+
+- 모델과 서버가 도구 호출(tool calling)을 지원해야 합니다. vLLM은 서버 실행 시 `--enable-auto-tool-choice`, `--tool-call-parser` 옵션이 필요합니다.
+- 로컬 모델은 응답이 느릴 수 있어 이 프로필에서는 실행 제한 시간을 300초로 늘렸습니다.
 
 ### 요청 예시
 
