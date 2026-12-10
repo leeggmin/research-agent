@@ -51,7 +51,7 @@ class ResearchAgentTest {
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final WebPageReader pageReader = mock(WebPageReader.class);
-    private final WebSearchService webSearch = (query, max) -> List.of(new SearchHit("Spring AI", DOC_URL, "요약"));
+    private final WebSearchService webSearch = (query, max, timeRange) -> List.of(new SearchHit("Spring AI", DOC_URL, "요약", null));
 
     @AfterEach
     void tearDown() {

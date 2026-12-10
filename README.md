@@ -46,6 +46,22 @@ $env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
 
 서버 실행 후 브라우저에서 `http://localhost:8080/`을 열면 질문 입력, 실행 상태·도구 호출 기록, 보고서를 한 화면에서 볼 수 있습니다. 보고서의 Markdown은 CDN의 marked·DOMPurify로 렌더링하며, CDN에 접속할 수 없으면 원문 텍스트로 표시합니다.
 
+### 일일 기술 동향 조사 (예약 실행)
+
+`research.trend.*` 설정에 따라 매일 오전 9시(Asia/Seoul)에 같은 에이전트가 설정된 주제의 최근 24시간 동향을 조사하고, 보고서를 `reports/trends/{날짜}-tech-trends.md`로 저장합니다. 같은 날 다시 실행하면 시각이 붙은 새 파일로 저장하며, `reports/`는 Git에서 제외됩니다. 저장된 보고서는 `http://localhost:8080/trends.html`에서 보고, **지금 실행** 버튼으로 예약 시각을 기다리지 않고 실행할 수 있습니다.
+
+| 설정 | 기본값 | 설명 |
+|---|---|---|
+| `research.trend.enabled` | `true` | 예약 실행 여부. `false`여도 수동 실행 가능 |
+| `research.trend.cron` / `zone` | `0 0 9 * * *` / `Asia/Seoul` | 실행 시각 (초 분 시 일 월 요일) |
+| `research.trend.topics` | AI 에이전트 프레임워크 외 2개 | 조사 주제 목록 |
+| `research.trend.time-range` | `day` | 웹 검색의 발행일 기준 기간 (`day`, `week`, `month`, `year`) |
+| `research.trend.output-dir` | `reports/trends` | 보고서 저장 폴더 (실행 위치 기준) |
+
+- 최신 자료 검색은 Tavily의 `time_range`를 사용하므로 `TAVILY_API_KEY`가 필요합니다. 키가 없으면 에이전트가 GitHub 릴리스 페이지 등으로 대신 조사하고, 그 사실을 보고서에 적습니다.
+- 예약 실행은 서버가 켜져 있어야 동작하며, 그 시각에 꺼져 있었다면 나중에 따로 실행하지 않습니다.
+- 주제가 많으면 도구 호출 한도(`research.agent.max-tool-calls`)에 도달해 `PARTIAL`이 될 수 있습니다.
+
 ### 요청 예시
 
 ```powershell
@@ -57,6 +73,9 @@ Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType '
 | --------------------------------------------- | --------------------------------------------- |
 | `POST /api/research`                        | 조사 실행 (동기). 요청: `{"query": "..."}`  |
 | `GET /api/research/{runId}`                 | 최근 실행 결과 조회 (메모리 저장, 최대 100건) |
+| `GET /api/trends`                            | 동향 조사 예약 설정과 저장된 보고서 목록      |
+| `POST /api/trends/run`                       | 동향 조사 즉시 실행 (동기)                    |
+| `GET /api/trends/{fileName}`                 | 저장된 동향 보고서 Markdown 조회              |
 | `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭                         |
 
 응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
@@ -72,6 +91,7 @@ src/main/java/com/example/research/
 ├── service/     TavilyWebSearchService, WebPageReader, GitHubService,
 │                UrlSafetyValidator(SSRF), ExternalCallExecutor(재시도), ReportService
 ├── state/       ResearchRunState(실행 상태·예산), ResearchRunRepository(메모리)
+├── trend/       TrendScheduler(매일 예약 실행), TrendReportService(질문 구성·파일 저장), TrendController
 ├── config/      AgentConfig, ResearchProperties
 └── dto/         요청·응답 객체
 src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
@@ -112,3 +132,5 @@ src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
 - `ResearchAgentTest`: 가짜 `ChatModel`로 도구 선택·반복·종료, 도구 호출 한도, 모델 호출 한도, 시간 초과, 모델 오류 처리 검증
 - `UrlSafetyValidatorTest`: SSRF 차단 규칙 검증
 - `ReportServiceTest`: 미검증 인용 분리, 부분 보고서 생성 검증
+- `TavilyWebSearchServiceTest`: 검색 기간(`time_range`) 전달과 발행일 반환 검증
+- `TrendReportServiceTest`: 동향 조사 질문 구성, 보고서 저장·재실행 시 파일 분리, 저장 폴더 밖 파일 조회 차단 검증

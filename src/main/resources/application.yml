@@ -47,6 +47,17 @@ research:
     max-response-bytes: 2097152
     max-redirects: 5
     user-agent: SpringAIResearchAgent/0.1
+  trend:
+    # 일일 기술 동향 조사. enabled=false여도 POST /api/trends/run으로 수동 실행할 수 있다.
+    enabled: true
+    cron: "0 0 9 * * *"
+    zone: Asia/Seoul
+    time-range: day
+    output-dir: reports/trends
+    topics:
+      - AI 에이전트 프레임워크
+      - Spring AI 및 Java AI 생태계
+      - 오픈소스 LLM
 
 management:
   endpoints:
