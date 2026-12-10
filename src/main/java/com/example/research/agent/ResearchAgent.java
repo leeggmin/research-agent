@@ -75,28 +75,37 @@ public class ResearchAgent {
     }
 
     public ResearchResponse research(String query) {
+        return run(query, new AgentTask(systemPrompt, toolsFactory::create));
+    }
+
+    /**
+     * 같은 실행 제어(예산, 시간 제한, 결과 정리)로 다른 지침과 도구를 쓰는 작업을 실행한다.
+     *
+     * @param task 시스템 지침 템플릿({@code maxToolCalls}, {@code today} 사용 가능)과 실행 상태를 받아 도구 객체를 만드는 함수
+     */
+    public ResearchResponse run(String query, AgentTask task) {
         if (!runPermits.tryAcquire()) {
             throw new TooManyConcurrentRunsException(properties.agent().maxConcurrentRuns());
         }
         try {
-            return run(query.strip());
+            return execute(query.strip(), task);
         }
         finally {
             runPermits.release();
         }
     }
 
-    private ResearchResponse run(String query) {
+    private ResearchResponse execute(String query, AgentTask task) {
         String runId = "research-" + UUID.randomUUID().toString().substring(0, 13);
         ResearchRunState state = new ResearchRunState(runId, query, properties.agent(), clock);
         log.info("[{}] 조사 시작 (maxToolCalls={}, timeout={})", runId, state.maxToolCalls(), properties.agent().timeout());
 
         Future<ChatResponse> future = executor.submit(() -> chatClient.prompt()
-                .system(s -> s.text(systemPrompt)
+                .system(s -> s.text(task.systemPrompt())
                         .param("maxToolCalls", state.maxToolCalls())
                         .param("today", LocalDate.now(clock).toString()))
                 .user(query)
-                .tools(toolsFactory.create(state))
+                .tools(task.tools().apply(state))
                 .advisors(new AgentGuardAdvisor(state))
                 .call()
                 .chatResponse());

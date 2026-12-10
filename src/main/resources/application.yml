@@ -58,6 +58,17 @@ research:
       - AI 에이전트 프레임워크
       - Spring AI 및 Java AI 생태계
       - 오픈소스 LLM
+  bid:
+    # NIA 입찰공고 분석. enabled=false여도 웹 화면(/bids.html)·API로 개별 분석할 수 있다.
+    enabled: true
+    cron: "0 30 9 * * *"
+    zone: Asia/Seoul
+    base-url: https://www.nia.or.kr
+    board-id: "78336"
+    # 자동 분석 대상: 오늘 기준 며칠 전 등록 공고까지 (1이면 어제·오늘)
+    lookback-days: 1
+    max-per-run: 5
+    output-dir: reports/bids
 
 management:
   endpoints:

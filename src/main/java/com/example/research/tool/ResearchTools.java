@@ -5,13 +5,10 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 import com.example.research.config.ResearchProperties;
-import com.example.research.service.ExternalApiException;
 import com.example.research.service.GitHubService;
 import com.example.research.service.GitHubService.FileContent;
 import com.example.research.service.GitHubService.RepositoryHit;
@@ -21,17 +18,13 @@ import com.example.research.service.WebSearchService;
 import com.example.research.service.WebSearchService.SearchHit;
 import com.example.research.state.Observation;
 import com.example.research.state.ResearchRunState;
-import com.example.research.state.ResearchRunState.ToolBudgetDecision;
 import com.example.research.state.Source;
-import com.example.research.state.ToolCallRecord;
-import com.example.research.state.ToolCallRecord.Outcome;
 
 /**
  * 조사 에이전트가 사용하는 읽기 전용 도구. 실행 단위 상태({@link ResearchRunState})를 공유하므로 조사 요청마다 새로 생성한다.
  */
 public class ResearchTools {
 
-    private static final Logger log = LoggerFactory.getLogger(ResearchTools.class);
     private static final int EXCERPT_CHARS = 300;
 
     private final ResearchRunState state;
@@ -111,66 +104,10 @@ public class ResearchTools {
     }
 
     private <T> ToolResult<T> execute(String tool, String input, Supplier<T> action, Function<T, String> summary) {
-        String safeInput = abbreviate(input, 200);
-        ToolBudgetDecision decision = state.tryAcquireToolCall();
-        if (decision != ToolBudgetDecision.GRANTED) {
-            String message = rejectionMessage(decision);
-            state.recordToolCall(new ToolCallRecord(tool, safeInput, Outcome.REJECTED, 0, message));
-            log.info("[{}] 도구 거절 {} ({})", state.runId(), tool, decision);
-            return ToolResult.budgetExhausted(message);
-        }
-
-        long start = System.nanoTime();
-        try {
-            T data = action.get();
-            long elapsed = elapsedMillis(start);
-            String resultSummary = summary.apply(data);
-            state.recordToolCall(new ToolCallRecord(tool, safeInput, Outcome.SUCCESS, elapsed, resultSummary));
-            log.info("[{}] 도구 성공 {} input='{}' {}ms {}", state.runId(), tool, safeInput, elapsed, resultSummary);
-            int remaining = Math.max(0, state.maxToolCalls() - state.toolCalls());
-            return ToolResult.ok(data, "남은 도구 호출 가능 횟수: " + remaining + "회");
-        }
-        catch (RuntimeException ex) {
-            long elapsed = elapsedMillis(start);
-            String message = ex instanceof ExternalApiException ? ex.getMessage()
-                    : "도구 실행 중 예기치 못한 오류가 발생했습니다 (" + ex.getClass().getSimpleName() + ")";
-            state.recordToolCall(new ToolCallRecord(tool, safeInput, Outcome.ERROR, elapsed, message));
-            if (ex instanceof ExternalApiException) {
-                log.warn("[{}] 도구 실패 {} input='{}' {}ms: {}", state.runId(), tool, safeInput, elapsed, message);
-            }
-            else {
-                log.error("[{}] 도구 오류 {} input='{}' {}ms", state.runId(), tool, safeInput, elapsed, ex);
-            }
-            return ToolResult.error(message + " 다른 검색어나 다른 출처를 시도하거나, 확인하지 못한 항목으로 기록하세요.");
-        }
-    }
-
-    private String rejectionMessage(ToolBudgetDecision decision) {
-        String instruction = " 더 이상 도구를 호출하지 말고 지금까지 확보한 정보로 최종 보고서를 작성하세요. "
-                + "확인하지 못한 항목은 '미확인'으로 명시하세요.";
-        return switch (decision) {
-            case CALL_LIMIT_REACHED -> "도구 호출 한도(" + state.maxToolCalls() + "회)에 도달했습니다." + instruction;
-            case TIME_BUDGET_EXHAUSTED -> "조사에 할당된 시간을 모두 사용했습니다." + instruction;
-            case CANCELLED -> "실행이 중단되었습니다.";
-            case GRANTED -> throw new IllegalStateException();
-        };
-    }
-
-    private static long elapsedMillis(long startNanos) {
-        return (System.nanoTime() - startNanos) / 1_000_000;
+        return ToolExecutor.execute(state, tool, input, action, summary);
     }
 
     private static String excerpt(String text) {
-        if (text == null) {
-            return null;
-        }
-        return abbreviate(text.replaceAll("\\s+", " ").strip(), EXCERPT_CHARS);
-    }
-
-    private static String abbreviate(String text, int max) {
-        if (text == null) {
-            return "";
-        }
-        return text.length() <= max ? text : text.substring(0, max) + "…";
+        return ToolExecutor.excerpt(text, EXCERPT_CHARS);
     }
 }

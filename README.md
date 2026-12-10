@@ -62,6 +62,16 @@ $env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
 - 예약 실행은 서버가 켜져 있어야 동작하며, 그 시각에 꺼져 있었다면 나중에 따로 실행하지 않습니다.
 - 주제가 많으면 도구 호출 한도(`research.agent.max-tool-calls`)에 도달해 `PARTIAL`이 될 수 있습니다.
 
+### NIA 입찰공고 분석
+
+[한국지능정보사회진흥원 입찰공고 게시판](https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=78336)의 공고를 분석해 사업 내용과 입찰 참여 요건을 정리합니다. `http://localhost:8080/bids.html`에서 최신 공고 목록(검색·페이지 이동)을 보고, 공고마다 **분석**을 누르면 에이전트가 공고 문서를 읽고 보고서를 작성합니다.
+
+- 목록·상세 조회는 LLM 없이 HTML을 파싱하고, 에이전트는 공고 본문과 첨부(HWPX: 공고서, 제안요청서)에서 필요한 부분을 찾아 읽습니다. 도구: `getBidNotice`(기본 정보·문서 목록), `searchBidDocument`(키워드 주변 발췌), `readBidDocument`(위치 지정 읽기).
+- 보고서는 개요표, 사업 개요, 주요 과업, 입찰 참가 자격 체크리스트, 평가 방법, 제출 서류·일정, 유의 사항, 미확인 항목을 담아 `reports/bids/{bcIdx}.md`로 저장합니다. 실패(`FAILED`)한 분석은 저장하지 않습니다.
+- `research.bid.enabled=true`이면 매일 09:30(Asia/Seoul)에 최근(`lookback-days`, 기본 어제·오늘) 등록된 공고 중 아직 분석하지 않은 공고를 오래된 순으로 최대 `max-per-run`(기본 5)건 분석합니다.
+- 첨부는 HWPX만 읽습니다(최근 공고 첨부는 모두 HWPX). HWP·PDF 첨부는 지원하지 않는다고 에이전트에 알려 주며, 이때는 공고 본문으로 분석합니다.
+- 공고 한 건 분석에 로컬 LLM 기준 수 분이 걸립니다. 문서가 길면 `research.agent.timeout`(로컬 프로필 300초)에 걸려 `PARTIAL`이 될 수 있습니다.
+
 ### 요청 예시
 
 ```powershell
@@ -76,6 +86,9 @@ Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType '
 | `GET /api/trends`                            | 동향 조사 예약 설정과 저장된 보고서 목록      |
 | `POST /api/trends/run`                       | 동향 조사 즉시 실행 (동기)                    |
 | `GET /api/trends/{fileName}`                 | 저장된 동향 보고서 Markdown 조회              |
+| `GET /api/bids?page=&keyword=`               | NIA 입찰공고 목록 (분석 여부 포함)            |
+| `POST /api/bids/{bcIdx}/analysis`            | 공고 분석 실행 (동기)                         |
+| `GET /api/bids/{bcIdx}/analysis`             | 저장된 공고 분석 보고서 Markdown 조회         |
 | `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭                         |
 
 응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
@@ -92,9 +105,12 @@ src/main/java/com/example/research/
 │                UrlSafetyValidator(SSRF), ExternalCallExecutor(재시도), ReportService
 ├── state/       ResearchRunState(실행 상태·예산), ResearchRunRepository(메모리)
 ├── trend/       TrendScheduler(매일 예약 실행), TrendReportService(질문 구성·파일 저장), TrendController
+├── bid/         NiaBidClient·NiaBidParser(게시판 조회), HwpxTextExtractor(HWPX 텍스트), BidTools(@Tool),
+│                BidAnalysisService(분석·저장·새 공고 선별), BidScheduler, BidController
 ├── config/      AgentConfig, ResearchProperties
 └── dto/         요청·응답 객체
 src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
+src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이전트 지침
 ```
 
 ### 에이전트 루프
@@ -134,3 +150,5 @@ src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
 - `ReportServiceTest`: 미검증 인용 분리, 부분 보고서 생성 검증
 - `TavilyWebSearchServiceTest`: 검색 기간(`time_range`) 전달과 발행일 반환 검증
 - `TrendReportServiceTest`: 동향 조사 질문 구성, 보고서 저장·재실행 시 파일 분리, 저장 폴더 밖 파일 조회 차단 검증
+- `NiaBidParserTest`·`HwpxTextExtractorTest`·`BidDocumentTest`: 게시판 HTML 파싱, HWPX 텍스트 추출(외부 엔터티 차단 포함), 문서 키워드 검색·구간 읽기 검증
+- `BidAnalysisServiceTest`: 새 공고 선별(기간·분석 여부·최대 건수), 실패 분석 미저장 검증
