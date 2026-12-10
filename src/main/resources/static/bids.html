@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIA 입찰공고 추천 - Research Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@15/lib/marked.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<style>
+  body { font-family: "Malgun Gothic", "Noto Sans KR", sans-serif; max-width: 1100px; margin: 0 auto; padding: 24px; color: #0f172a; line-height: 1.6; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  nav { margin-bottom: 12px; font-size: 14px; }
+  h2 { font-size: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-top: 28px; }
+  .muted { color: #475569; font-size: 14px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .toolbar label { width: 90px; font-size: 14px; font-weight: bold; }
+  .toolbar input { flex: 1; padding: 7px 10px; font: inherit; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 8px; }
+  button { padding: 6px 14px; font: inherit; font-size: 14px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; white-space: nowrap; }
+  button.secondary { background: #e2e8f0; color: #0f172a; }
+  button:disabled { background: #94a3b8; color: #fff; cursor: default; }
+  .status { margin: 10px 0; color: #475569; font-size: 14px; }
+  .status.error { color: #b91c1c; }
+  .status.running { color: #1d4ed8; font-weight: bold; }
+  .cards { display: grid; gap: 12px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; }
+  .card.active { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+  .card-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .score { font-size: 15px; color: #d97706; letter-spacing: 1px; white-space: nowrap; }
+  .card-title { font-weight: bold; font-size: 15px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; font-size: 13px; }
+  .chip { padding: 1px 8px; border-radius: 999px; background: #f1f5f9; }
+  .chip.kw { background: #dbeafe; color: #1e40af; }
+  .chip.dday { background: #fee2e2; color: #991b1b; font-weight: bold; }
+  .chip.dday.later { background: #f1f5f9; color: #0f172a; font-weight: normal; }
+  .reason { margin: 4px 0; font-size: 14px; }
+  .card ul { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; }
+  .pending { color: #64748b; font-size: 14px; }
+  .failed { color: #b91c1c; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; }
+  td.actions { width: 150px; }
+  tr.active td { background: #eff6ff; }
+  .pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 10px 0 0; font-size: 14px; }
+  #report { border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 20px; overflow-x: auto; }
+  #report pre { white-space: pre-wrap; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>NIA 입찰공고 추천</h1>
+<nav><a href="/">← 조사 요청 화면</a> · <a href="https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=78336" target="_blank" rel="noopener noreferrer">NIA 입찰공고 게시판</a></nav>
+
+<h2>관심 키워드</h2>
+<form id="profileForm">
+  <div class="toolbar"><label for="include">관심 키워드</label><input id="include" placeholder="쉼표로 구분 (예: AI, 클라우드, 플랫폼)"></div>
+  <div class="toolbar"><label for="exclude">제외 키워드</label><input id="exclude" placeholder="쉼표로 구분 (예: 임차, 인쇄)"></div>
+  <div class="toolbar"><label></label><button type="submit">키워드 저장</button><span id="profileStatus" class="muted"></span></div>
+</form>
+<p class="muted">공고명과 공고 본문의 입찰개요에서 관심 키워드를 찾고, 제외 키워드가 있는 공고와 마감이 지난 공고는 뺍니다. 키워드를 바꾸면 다음 실행에서 적합도를 다시 판단합니다.</p>
+
+<h2>추천 공고</h2>
+<div class="toolbar">
+  <button id="runButton" type="button">지금 추천 받기</button>
+  <span id="runInfo" class="muted"></span>
+</div>
+<div id="recStatus" class="status"></div>
+<div id="cards" class="cards"></div>
+
+<div id="result" class="hidden">
+  <section id="traceSection" class="hidden">
+    <h2>실행 결과</h2>
+    <p id="summary"></p>
+    <table>
+      <thead><tr><th>도구</th><th>입력</th><th>결과</th><th>시간(ms)</th><th>메시지</th></tr></thead>
+      <tbody id="tools"></tbody>
+    </table>
+  </section>
+  <h2 id="reportTitle">분석 보고서</h2>
+  <div id="report"></div>
+</div>
+
+<h2>전체 공고</h2>
+<form id="search" class="toolbar">
+  <input id="keyword" placeholder="공고명 검색 (예: 유지관리, AI)">
+  <button type="submit">검색</button>
+</form>
+<div id="status" class="status"></div>
+<table>
+  <thead><tr><th>등록일</th><th>공고명</th><th>게시 부서</th><th>분석</th></tr></thead>
+  <tbody id="notices"></tbody>
+</table>
+<div class="pager">
+  <button id="prev" class="secondary" type="button">이전</button>
+  <span id="pageInfo"></span>
+  <button id="next" class="secondary" type="button">다음</button>
+</div>
+
+<script>
+const statusBox = document.getElementById('status');
+const recStatus = document.getElementById('recStatus');
+const noticesBody = document.getElementById('notices');
+let page = 1;
+let totalPages = 1;
+let keyword = '';
+let running = false;
+let pollTimer = null;
+let wasRecommending = false;
+
+function setStatus(box, text, cls) {
+  box.textContent = text;
+  box.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function cell(row, content) {
+  const td = document.createElement('td');
+  if (content instanceof Node) td.appendChild(content); else td.textContent = content ?? '';
+  row.appendChild(td);
+  return td;
+}
+
+function button(label, onClick, secondary) {
+  const b = el('button', secondary ? 'secondary' : null, label);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function link(href, text) {
+  const a = el('a', null, text);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+
+function splitKeywords(text) {
+  return text.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+}
+
+function formatTime(iso) {
+  return iso ? new Date(iso).toLocaleString() : '-';
+}
+
+function dday(deadline) {
+  if (!deadline) return null;
+  const end = new Date(deadline);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(end); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((day - today) / 86400000);
+  const label = diff === 0 ? 'D-day' : `D-${diff}`;
+  const text = `${label} · 마감 ${deadline.replace('T', ' ').slice(0, 16)}`;
+  const chip = el('span', 'chip dday' + (diff > 3 ? ' later' : ''), text);
+  return chip;
+}
+
+function renderMarkdown(markdown, title) {
+  const report = document.getElementById('report');
+  // 공고 문서 내용이 섞여 있으므로 HTML로 렌더링할 때 반드시 정화한다.
+  if (window.marked && window.DOMPurify) {
+    report.innerHTML = DOMPurify.sanitize(marked.parse(markdown || ''));
+    report.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+  } else {
+    const pre = el('pre', null, markdown || '');
+    report.replaceChildren(pre);
+  }
+  document.getElementById('reportTitle').textContent = title ? `분석 보고서 · ${title}` : '분석 보고서';
+  document.getElementById('result').classList.remove('hidden');
+}
+
+function renderTrace(data) {
+  const m = data.metrics || {};
+  document.getElementById('summary').textContent =
+    `${data.status} · 종료 사유: ${data.stopReason} · ${(m.durationMs / 1000).toFixed(1)}초 · 모델 ${m.modelCalls}회 · 도구 ${m.toolCalls}회`
+    + (data.error ? ` · 오류: ${data.error}` : '');
+  const tbody = document.getElementById('tools');
+  tbody.replaceChildren();
+  (data.toolTrace || []).forEach(t => {
+    const row = document.createElement('tr');
+    [t.tool, t.input, t.outcome, t.durationMs, t.message].forEach(v => cell(row, v));
+    tbody.appendChild(row);
+  });
+  document.getElementById('traceSection').classList.remove('hidden');
+}
+
+function highlight(bcIdx) {
+  noticesBody.querySelectorAll('tr').forEach(tr => tr.classList.toggle('active', tr.dataset.bcIdx === bcIdx));
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.bcIdx === bcIdx));
+}
+
+async function errorDetail(response) {
+  try { return (await response.json()).detail || `HTTP ${response.status}`; } catch { return `HTTP ${response.status}`; }
+}
+
+async function showSaved(bcIdx, title) {
+  highlight(bcIdx);
+  const response = await fetch(`/api/bids/${encodeURIComponent(bcIdx)}/analysis`);
+  if (!response.ok) {
+    setStatus(statusBox, '저장된 분석을 불러오지 못했습니다: HTTP ' + response.status, 'error');
+    return;
+  }
+  document.getElementById('traceSection').classList.add('hidden');
+  renderMarkdown(await response.text(), title);
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ---------- 추천 ----------
+
+function renderCard(item) {
+  const card = el('div', 'card');
+  card.dataset.bcIdx = item.bcIdx;
+  const head = el('div', 'card-head');
+  if (item.status === 'READY') {
+    head.appendChild(el('span', 'score', '★'.repeat(item.fitScore) + '☆'.repeat(5 - item.fitScore)));
+  }
+  const title = el('span', 'card-title');
+  title.appendChild(link(item.url, item.title));
+  head.appendChild(title);
+  card.appendChild(head);
+
+  const meta = el('div', 'meta');
+  const d = dday(item.deadline);
+  if (d) meta.appendChild(d); else meta.appendChild(el('span', 'chip', '마감일 미확인'));
+  if (item.budget) meta.appendChild(el('span', 'chip', item.budget));
+  if (item.postedDate) meta.appendChild(el('span', 'chip', `등록 ${item.postedDate}`));
+  (item.matchedKeywords || []).forEach(k => meta.appendChild(el('span', 'chip kw', k)));
+  card.appendChild(meta);
+
+  if (item.status === 'READY') {
+    if (item.analysisPartial) {
+      card.appendChild(el('div', 'pending', '※ 분석 에이전트가 시간 한도로 문서 일부만 확인했습니다. 아래 전체 공고 목록에서 [다시 분석]할 수 있습니다.'));
+    }
+    card.appendChild(el('div', 'reason', '추천 이유: ' + item.fitReason));
+    const ul = el('ul');
+    (item.summary || []).forEach(s => ul.appendChild(el('li', null, s)));
+    card.appendChild(ul);
+    card.appendChild(button('전체 보고서', () => showSaved(item.bcIdx, item.title), true));
+  } else if (item.status === 'FAILED') {
+    card.appendChild(el('div', 'failed', '분석 실패 (다음 실행에서 다시 시도): ' + (item.error || '')));
+  } else {
+    card.appendChild(el('div', 'pending', '키워드 일치 · 분석 대기 중 (실행할 때마다 마감이 가까운 순으로 분석)'));
+  }
+  return card;
+}
+
+function renderRecommendations(view) {
+  if (view.profile && !document.getElementById('include').dataset.edited) {
+    document.getElementById('include').value = view.profile.include.join(', ');
+    document.getElementById('exclude').value = view.profile.exclude.join(', ');
+  }
+  document.getElementById('runInfo').textContent =
+    (view.scheduled ? `자동 실행: cron "${view.cron}" (${view.zone})` : '자동 실행 꺼짐')
+    + ` · 마지막 탐색: ${formatTime(view.scannedAt)}`;
+  const runButton = document.getElementById('runButton');
+  runButton.disabled = view.running;
+  if (view.running) {
+    setStatus(recStatus, '추천 실행 중 · ' + (view.progress || '준비 중') + ' (공고당 수 분 걸릴 수 있습니다)', 'running');
+  } else if (view.lastError) {
+    setStatus(recStatus, '마지막 실행 실패: ' + view.lastError, 'error');
+  } else {
+    const ready = view.items.filter(i => i.status === 'READY').length;
+    const pending = view.items.filter(i => i.status === 'PENDING').length;
+    setStatus(recStatus, view.items.length
+      ? `마감 전 공고 ${view.items.length}건이 키워드와 일치 · 추천 완료 ${ready}건` + (pending ? ` · 분석 대기 ${pending}건` : '')
+      : (view.scannedAt ? '키워드와 일치하는 마감 전 공고가 없습니다.' : '아직 추천을 실행하지 않았습니다. [지금 추천 받기]를 누르세요.'));
+  }
+  const cards = document.getElementById('cards');
+  cards.replaceChildren(...view.items.map(renderCard));
+}
+
+async function loadRecommendations() {
+  const response = await fetch('/api/bids/recommendations');
+  if (!response.ok) {
+    setStatus(recStatus, '추천 정보를 불러오지 못했습니다: ' + await errorDetail(response), 'error');
+    return;
+  }
+  const view = await response.json();
+  renderRecommendations(view);
+  if (view.running && !pollTimer) {
+    wasRecommending = true;
+    pollTimer = setInterval(loadRecommendations, 5000);
+  } else if (!view.running && pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+  if (!view.running && wasRecommending) {
+    wasRecommending = false;
+    loadList();
+  }
+}
+
+document.getElementById('runButton').addEventListener('click', async () => {
+  const response = await fetch('/api/bids/recommendations/run', { method: 'POST' });
+  if (response.status === 409) setStatus(recStatus, '이미 추천이 실행 중입니다.', 'running');
+  await loadRecommendations();
+});
+
+['include', 'exclude'].forEach(id => document.getElementById(id)
+  .addEventListener('input', e => { document.getElementById('include').dataset.edited = '1'; }));
+
+document.getElementById('profileForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const profileStatus = document.getElementById('profileStatus');
+  const body = { include: splitKeywords(document.getElementById('include').value),
+                 exclude: splitKeywords(document.getElementById('exclude').value) };
+  const response = await fetch('/api/bids/recommendations/profile', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!response.ok) {
+    profileStatus.textContent = '저장 실패: ' + await errorDetail(response);
+    return;
+  }
+  delete document.getElementById('include').dataset.edited;
+  profileStatus.textContent = '저장했습니다. [지금 추천 받기]를 누르거나 다음 자동 실행 때 반영됩니다.';
+  loadRecommendations();
+});
+
+// ---------- 전체 공고 ----------
+
+async function analyze(bcIdx, title) {
+  if (running) return;
+  running = true;
+  highlight(bcIdx);
+  noticesBody.querySelectorAll('button').forEach(b => b.disabled = true);
+  const started = Date.now();
+  const tick = () => setStatus(statusBox, `분석 중: ${title} · ${Math.floor((Date.now() - started) / 1000)}초 경과 (첨부 문서를 읽느라 몇 분 걸릴 수 있습니다)`, 'running');
+  tick();
+  const timer = setInterval(tick, 1000);
+  try {
+    const response = await fetch(`/api/bids/${encodeURIComponent(bcIdx)}/analysis`, { method: 'POST' });
+    if (!response.ok) {
+      setStatus(statusBox, '분석 실패: ' + await errorDetail(response), 'error');
+      return;
+    }
+    const data = await response.json();
+    renderTrace(data);
+    renderMarkdown(data.reportMarkdown, title);
+    setStatus(statusBox, data.status === 'FAILED' ? '분석에 실패해 저장하지 않았습니다.' : '분석 완료 · 보고서를 저장했습니다.',
+      data.status === 'FAILED' ? 'error' : null);
+    document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    setStatus(statusBox, '서버에 연결하지 못했습니다: ' + e.message, 'error');
+  } finally {
+    clearInterval(timer);
+    running = false;
+    await loadList();
+    highlight(bcIdx);
+  }
+}
+
+async function loadList() {
+  const params = new URLSearchParams({ page });
+  if (keyword) params.set('keyword', keyword);
+  const response = await fetch('/api/bids?' + params);
+  if (!response.ok) {
+    setStatus(statusBox, '공고 목록을 불러오지 못했습니다: ' + await errorDetail(response), 'error');
+    return;
+  }
+  const data = await response.json();
+  page = data.page;
+  totalPages = data.totalPages;
+  document.getElementById('pageInfo').textContent = `${page} / ${totalPages} 페이지 · 전체 ${data.totalCount.toLocaleString()}건`;
+  document.getElementById('prev').disabled = page <= 1;
+  document.getElementById('next').disabled = page >= totalPages;
+
+  noticesBody.replaceChildren();
+  if (!data.notices.length) {
+    const row = document.createElement('tr');
+    cell(row, '공고가 없습니다.').colSpan = 4;
+    noticesBody.appendChild(row);
+    return;
+  }
+  data.notices.forEach(({ notice, analyzed }) => {
+    const row = document.createElement('tr');
+    row.dataset.bcIdx = notice.bcIdx;
+    cell(row, notice.postedDate);
+    cell(row, link(notice.url, notice.title + (notice.hasAttachment ? '' : ' (첨부 없음)')));
+    cell(row, notice.department);
+    const actions = cell(row, '');
+    actions.className = 'actions';
+    if (analyzed) {
+      actions.appendChild(button('보기', () => showSaved(notice.bcIdx, notice.title)));
+      actions.appendChild(document.createTextNode(' '));
+      actions.appendChild(button('다시 분석', () => analyze(notice.bcIdx, notice.title), true));
+    } else {
+      actions.appendChild(button('분석', () => analyze(notice.bcIdx, notice.title)));
+    }
+    if (running) actions.querySelectorAll('button').forEach(b => b.disabled = true);
+    noticesBody.appendChild(row);
+  });
+}
+
+document.getElementById('search').addEventListener('submit', e => {
+  e.preventDefault();
+  keyword = document.getElementById('keyword').value.trim();
+  page = 1;
+  loadList();
+});
+document.getElementById('prev').addEventListener('click', () => { page--; loadList(); });
+document.getElementById('next').addEventListener('click', () => { page++; loadList(); });
+
+loadRecommendations();
+loadList();
+</script>
+</body>
+</html>

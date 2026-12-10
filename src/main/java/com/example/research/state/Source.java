@@ -7,6 +7,8 @@ public record Source(String url, String title, SourceType type, Instant retrieve
 
     public enum SourceType {
         WEB_PAGE,
-        GITHUB_FILE
+        GITHUB_FILE,
+        /** 게시글 본문이나 첨부 문서 */
+        DOCUMENT
     }
 }

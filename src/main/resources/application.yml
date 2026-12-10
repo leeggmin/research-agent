@@ -58,6 +58,21 @@ research:
       - AI 에이전트 프레임워크
       - Spring AI 및 Java AI 생태계
       - 오픈소스 LLM
+  bid:
+    # NIA 입찰공고 키워드 추천. enabled=false여도 웹 화면(/bids.html)·API로 실행할 수 있다.
+    enabled: true
+    cron: "0 30 9 * * *"
+    zone: Asia/Seoul
+    base-url: https://www.nia.or.kr
+    board-id: "78336"
+    # 최근 며칠 안에 등록된 공고 중 마감 전 공고를 추천 후보로 본다
+    scan-days: 30
+    # 1회 실행에서 새로 분석할 최대 공고 수 (공고당 수 분 소요). 나머지는 다음 실행에서 분석
+    max-per-run: 5
+    # 관심·제외 키워드 기본값. 웹 화면에서 저장하면 output-dir/keywords.json이 우선한다
+    include-keywords: [AI, 인공지능, SaaS, 플랫폼, 클라우드, 웹, 웹개발]
+    exclude-keywords: [임차, 복합기, 인쇄, 홍보]
+    output-dir: reports/bids
 
 management:
   endpoints:
