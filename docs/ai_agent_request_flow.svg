@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="752" viewBox="0 0 1120 752" role="img" aria-labelledby="title description">
-  <title id="title">Research Agent: GitHub README 조사 요청의 처리 흐름</title>
-  <desc id="description">사용자가 조사 질문을 보내면 Java 앱이 실행 상태를 만든다. Spring AI는 로컬 모델에 질문과 도구 목록을 보낸다. 모델이 README 조회를 요청하면 Java 도구가 GitHub에서 파일을 읽고 결과와 출처를 기록한다. Spring AI가 그 결과를 모델에 돌려준다. 모델이 최종 답변을 작성하면 Java 앱이 출처와 실행 기록을 붙여 사용자에게 응답한다.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1068" viewBox="0 0 1120 1068" role="img" aria-labelledby="title description">
+  <title id="title">Research Agent: Spring AI와 LangChain4j 비교 요청의 처리 흐름</title>
+  <desc id="description">사용자가 비교 조사 질문을 보내면 Java 앱이 실행 상태를 만들고 Spring AI가 로컬 모델에 질문과 도구 목록을 보낸다. 모델이 도구를 요청할 때마다 Java가 Tavily, GitHub API, 문서 사이트에 요청하고 결과를 모델에 돌려주는 과정이 4회 반복됐다. 마지막 모델 호출에서 보고서가 작성되고 Java 앱이 출처와 실행 기록을 붙여 응답했다. 아래 표는 실제로 호출된 도구 8개의 순서다.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M1 1L7 4L1 7" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -10,6 +10,7 @@
       .title { font-size: 30px; font-weight: bold; }
       .intro { font-size: 17px; fill: #475569; }
       .lane { font-size: 18px; font-weight: bold; text-anchor: middle; }
+      .lane-sub { font-size: 12px; fill: #475569; text-anchor: middle; }
       .line { stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 4 5; }
       .message { stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow); }
       .return { stroke-dasharray: 5 4; }
@@ -17,28 +18,33 @@
       .note { font-size: 14px; fill: #334155; }
       .section { font-size: 14px; fill: #1d4ed8; font-weight: bold; }
       .mono { font-family: Consolas, monospace; }
+      .panel-title { font-size: 16px; font-weight: bold; }
+      .th { font-size: 13px; font-weight: bold; fill: #334155; }
+      .td { font-size: 13px; }
+      .phase { font-size: 13px; font-weight: bold; fill: #1d4ed8; }
     </style>
   </defs>
-  <rect x="1" y="1" width="1118" height="750" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="1" y="1" width="1118" height="1066" rx="20" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
   <text class="title" x="30" y="46">Research Agent 요청 처리 흐름</text>
-  <text class="intro" x="30" y="75">예시: GitHub의 Spring AI README를 읽고 프로젝트를 요약한다.</text>
+  <text class="intro" x="30" y="75">질문: Spring AI와 LangChain4j를 비교하고, Java 기반 AI 에이전트 개발에 어떤 것이 적합한지 정리</text>
 
   <g>
-    <rect x="30" y="96" width="140" height="42" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
-    <rect x="220" y="96" width="200" height="42" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
-    <rect x="455" y="96" width="170" height="42" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
-    <rect x="675" y="96" width="170" height="42" rx="8" fill="#f3e8ff" stroke="#c4b5fd"/>
-    <rect x="900" y="96" width="160" height="42" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
-    <text class="lane" x="100" y="123">사용자</text>
-    <text class="lane" x="320" y="123">Java 애플리케이션</text>
-    <text class="lane" x="540" y="123">Spring AI</text>
-    <text class="lane" x="760" y="123">로컬 LLM</text>
-    <text class="lane" x="980" y="123">GitHub API</text>
+    <rect x="30" y="96" width="140" height="52" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <rect x="220" y="96" width="200" height="52" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
+    <rect x="455" y="96" width="170" height="52" rx="8" fill="#dbeafe" stroke="#93c5fd"/>
+    <rect x="675" y="96" width="170" height="52" rx="8" fill="#f3e8ff" stroke="#c4b5fd"/>
+    <rect x="880" y="96" width="200" height="52" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <text class="lane" x="100" y="128">사용자</text>
+    <text class="lane" x="320" y="128">Java 애플리케이션</text>
+    <text class="lane" x="540" y="128">Spring AI</text>
+    <text class="lane" x="760" y="128">로컬 LLM</text>
+    <text class="lane" x="980" y="119">외부 서비스</text>
+    <text class="lane-sub" x="980" y="139">Tavily · GitHub API · 문서 사이트</text>
   </g>
 
-  <rect x="202" y="246" width="878" height="342" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <rect x="202" y="238" width="888" height="292" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
   <g class="line">
-    <path d="M100 138V703 M320 138V703 M540 138V703 M760 138V703 M980 138V703"/>
+    <path d="M100 148V712 M320 148V712 M540 148V712 M760 148V712 M980 148V712"/>
   </g>
   <g class="message">
     <path d="M100 177H320"/>
@@ -48,37 +54,93 @@
     <path d="M540 379H320"/>
     <path d="M320 417H980"/>
     <path class="return" d="M980 455H320"/>
-    <path class="return" d="M320 504H540"/>
-    <path d="M540 542H760"/>
-    <path class="return" d="M760 575H540"/>
-    <path class="return" d="M540 616H320"/>
-    <path class="return" d="M320 688H100"/>
+    <path class="return" d="M320 510H540"/>
+    <path d="M540 562H760"/>
+    <path class="return" d="M760 595H540"/>
+    <path class="return" d="M540 630H320"/>
+    <path class="return" d="M320 702H100"/>
   </g>
   <g class="label">
     <text class="mono" x="210" y="168">POST /api/research</text>
-    <text x="430" y="211">질문·지침·등록 도구 전달</text>
-    <text x="650" y="295">모델 호출</text>
-    <text x="650" y="333">도구 이름과 인자 반환</text>
-    <text class="mono" x="430" y="371">readGitHubFile</text>
-    <text x="650" y="409">입력·예산 확인 후 README 파일 요청</text>
-    <text x="650" y="447">README 본문 반환</text>
-    <text x="430" y="496">도구 결과 반환</text>
-    <text x="650" y="534">도구 결과를 포함해 다시 호출</text>
-    <text x="650" y="567">최종 요약 반환 (도구 호출 없음)</text>
-    <text x="430" y="608">모델의 최종 응답 전달</text>
-    <text x="210" y="680">보고서와 실행 기록 응답</text>
+    <text x="430" y="211">질문·지침·도구 4종 전달</text>
+    <text x="650" y="295">모델 호출 (질문 + 누적 도구 결과)</text>
+    <text x="650" y="333">도구 이름·인자 반환 (여러 개 가능)</text>
+    <text x="430" y="371">@Tool 메서드 실행</text>
+    <text x="650" y="409">실행 예산 확인 후 외부 서비스 요청</text>
+    <text x="650" y="447">검색 결과 · 파일 · 문서 본문</text>
+    <text x="430" y="502">도구 결과 반환</text>
+    <text x="650" y="554">마지막 모델 호출</text>
+    <text x="650" y="587">최종 보고서 반환 (도구 호출 없음)</text>
+    <text x="430" y="622">최종 응답 전달</text>
+    <text x="210" y="694">보고서·실행 기록 응답</text>
   </g>
 
-  <rect x="346" y="154" width="287" height="31" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
-  <text class="note" x="357" y="174">입력 검증 후 실행 ID와 요청별 상태 생성</text>
-  <rect x="217" y="254" width="550" height="28" rx="6" fill="#eff6ff"/>
-  <text class="section" x="226" y="273">도구 호출 루프 · 모델이 도구를 더 요청하면 실행과 결과 전달 반복</text>
-  <rect x="563" y="463" width="276" height="30" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
-  <text class="note" x="574" y="483">Java가 출처와 도구 호출 결과를 기록</text>
-  <rect x="345" y="636" width="375" height="31" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
-  <text class="note" x="356" y="656">출처·호출 기록을 붙여 JSON 구성, 메모리에 저장</text>
+  <rect x="346" y="154" width="270" height="31" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text class="note" x="357" y="174">입력 검증 후 runId와 요청별 상태 생성</text>
+  <rect x="217" y="246" width="640" height="28" rx="6" fill="#eff6ff"/>
+  <text class="section" x="226" y="265">도구 호출 루프 · 모델이 도구를 요청하는 동안 반복 (이번 실행: 4회 반복, 도구 8회)</text>
+  <rect x="563" y="465" width="276" height="30" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+  <text class="note" x="574" y="485">Java가 출처와 도구 호출 기록 저장</text>
+  <rect x="345" y="645" width="430" height="31" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text class="note" x="356" y="665">ReportService: 실제 조회 출처 추가, 미조회 인용 URL 분리</text>
 
-  <text class="note" x="30" y="730">실선: 요청·호출</text>
-  <text class="note" x="165" y="730">점선 화살표: 결과 반환</text>
-  <text class="note" x="383" y="730">모델은 도구 호출을 제안하고, 외부 API 요청은 Java가 실행한다.</text>
+  <rect x="30" y="732" width="1060" height="290" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text class="panel-title" x="46" y="760">이번 실행의 도구 호출 순서 (toolTrace) · 모델 호출 5회 · 도구 호출 8회 · 약 177초</text>
+  <rect x="40" y="773" width="1040" height="28" fill="#e2e8f0"/>
+  <g class="th">
+    <text x="50" y="792">#</text>
+    <text x="80" y="792">단계</text>
+    <text x="180" y="792">도구</text>
+    <text x="330" y="792">입력</text>
+    <text x="690" y="792">Java 서비스 → 호출 대상</text>
+  </g>
+  <g class="td">
+    <text x="50" y="821">1</text>
+    <text class="phase" x="80" y="821">후보 탐색</text>
+    <text class="mono" x="180" y="821">searchWeb</text>
+    <text x="330" y="821">Spring AI vs LangChain4j comparison</text>
+    <text x="690" y="821">TavilyWebSearchService → Tavily Search API</text>
+
+    <text x="50" y="847">2</text>
+    <text class="mono" x="180" y="847">searchGitHub</text>
+    <text x="330" y="847">spring-ai</text>
+    <text x="690" y="847">GitHubService → GitHub 저장소 검색 API</text>
+
+    <text x="50" y="873">3</text>
+    <text class="mono" x="180" y="873">searchGitHub</text>
+    <text x="330" y="873">langchain4j</text>
+    <text x="690" y="873">GitHubService → GitHub 저장소 검색 API</text>
+
+    <text x="50" y="899">4</text>
+    <text class="phase" x="80" y="899">원문 확인</text>
+    <text class="mono" x="180" y="899">readGitHubFile</text>
+    <text x="330" y="899">spring-projects/spring-ai : README.md</text>
+    <text x="690" y="899">GitHubService → GitHub Contents API</text>
+
+    <text x="50" y="925">5</text>
+    <text class="mono" x="180" y="925">readGitHubFile</text>
+    <text x="330" y="925">langchain4j/langchain4j : README.md</text>
+    <text x="690" y="925">GitHubService → GitHub Contents API</text>
+
+    <text x="50" y="951">6</text>
+    <text class="mono" x="180" y="951">readWebPage</text>
+    <text x="330" y="951">Spring AI Agents 문서 (docs.spring.io)</text>
+    <text x="690" y="951">WebPageReader → 문서 사이트에 직접 HTTP 요청</text>
+
+    <text x="50" y="977">7</text>
+    <text class="mono" x="180" y="977">readWebPage</text>
+    <text x="330" y="977">LangChain4j Agents 문서 (8,000자에서 잘림)</text>
+    <text x="690" y="977">WebPageReader → 문서 사이트에 직접 HTTP 요청</text>
+
+    <text x="50" y="1003">8</text>
+    <text class="phase" x="80" y="1003">보충 검색</text>
+    <text class="mono" x="180" y="1003">searchWeb</text>
+    <text x="330" y="1003">Spring AI 2.0 GA release date GA milestone</text>
+    <text x="690" y="1003">TavilyWebSearchService → Tavily Search API</text>
+  </g>
+  <g stroke="#cbd5e1">
+    <path d="M40 883H1080 M40 987H1080"/>
+  </g>
+
+  <text class="note" x="30" y="1050">실선: 요청·호출 · 점선 화살표: 결과 반환 · 단계는 도구 목적에 따른 구분이며, 각 도구가 몇 번째 모델 호출에서 요청됐는지는 기록하지 않는다.</text>
 </svg>
