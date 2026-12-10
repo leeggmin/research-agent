@@ -13,8 +13,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import com.example.research.trend.TrendProperties;
+
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(ResearchProperties.class)
+@EnableConfigurationProperties({ ResearchProperties.class, TrendProperties.class })
 public class AgentConfig {
 
     public static final String API_REST_CLIENT = "apiRestClient";

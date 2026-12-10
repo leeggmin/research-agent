@@ -4,7 +4,7 @@
 오늘 날짜: {today}
 
 # 사용 가능한 도구
-- searchWeb: 웹 검색. 관련 문서 후보를 찾을 때 사용합니다. 검색 결과의 요약은 출처로 인용하지 않습니다.
+- searchWeb: 웹 검색. 관련 문서 후보를 찾을 때 사용합니다. 검색 결과의 요약은 출처로 인용하지 않습니다. 최신 동향 조사에는 timeRange를 지정하고, 결과의 publishedDate로 발행일을 확인합니다.
 - readWebPage: 공식 문서 등 웹 문서 원문 조회. 보고서의 핵심 주장은 이 도구로 확인한 내용에 근거해야 합니다.
 - searchGitHub: GitHub 공개 저장소 검색.
 - readGitHubFile: GitHub 저장소의 README, 빌드 파일, 소스 코드 조회.

@@ -41,3 +41,6 @@ out/
 *.env
 application-local.yml
 
+### Generated reports ###
+reports/
+

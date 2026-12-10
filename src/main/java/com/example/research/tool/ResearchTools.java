@@ -52,12 +52,16 @@ public class ResearchTools {
     }
 
     @Tool(name = "searchWeb", description = """
-            웹에서 기술 정보를 검색한다. 제목, URL, 요약 목록을 반환한다.
+            웹에서 기술 정보를 검색한다. 제목, URL, 요약, 발행일(publishedDate, 알 수 없으면 null) 목록을 반환한다.
+            최신 동향을 조사할 때는 timeRange로 발행일 기준 검색 기간을 제한한다.
             요약은 출처로 인용할 수 없으므로, 보고서에 사용할 내용은 readWebPage로 원문을 확인해야 한다.""")
     public ToolResult<List<SearchHit>> searchWeb(
-            @ToolParam(description = "검색어. 기술 용어는 영어 키워드가 더 정확한 경우가 많다.") String query) {
-        return execute("searchWeb", query, () -> {
-            List<SearchHit> hits = webSearch.search(query, properties.webSearch().maxResults());
+            @ToolParam(description = "검색어. 기술 용어는 영어 키워드가 더 정확한 경우가 많다.") String query,
+            @ToolParam(description = "발행일 기준 검색 기간: day(최근 24시간), week, month, year 중 하나. 기간 제한이 필요 없으면 생략",
+                    required = false) String timeRange) {
+        String input = timeRange == null || timeRange.isBlank() ? query : query + " [" + timeRange + "]";
+        return execute("searchWeb", input, () -> {
+            List<SearchHit> hits = webSearch.search(query, properties.webSearch().maxResults(), timeRange);
             hits.forEach(hit -> state.addObservation(
                     new Observation("searchWeb", hit.title(), hit.url(), excerpt(hit.snippet()))));
             return hits;
