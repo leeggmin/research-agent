@@ -92,17 +92,17 @@
 
 ### 3.3 사용자 요청 처리 시나리오
 
-다음은 사용자가 **“GitHub의 `spring-projects/spring-ai` 저장소에서 `README.md`를 읽고 어떤 프로젝트인지 요약해 달라”**고 요청한 경우다. 그림은 모델이 파일을 한 번 조회한 뒤 답변을 작성하는 경로를 나타낸다.
+다음은 사용자가 “Spring AI와 LangChain4j를 비교하고, Java 기반 AI 에이전트 개발에 어떤 것이 적합한지 출처와 함께 정리해 줘.”라고 요청한 경우다. 로컬 모델 `inkling-2-mini`로 실행한 결과의 `toolTrace`와 `metrics`를 기준으로 작성했다. 결과는 `COMPLETED`였고, 모델 호출 5회, 도구 호출 8회, 약 177초가 걸렸다. 같은 질문이라도 모델이 고르는 도구와 순서는 실행할 때마다 달라질 수 있다.
 
-![사용자 요청을 받은 Java 애플리케이션이 Spring AI를 통해 로컬 모델을 호출하고, GitHub README 조회 결과를 모델에 돌려준 뒤 보고서를 응답하는 흐름](./ai_agent_request_flow.svg)
+![사용자 요청을 받은 Java 애플리케이션이 Spring AI를 통해 로컬 모델을 호출하고, 모델이 요청한 검색·조회 도구를 Tavily, GitHub API, 문서 사이트에 실행해 결과를 돌려주는 과정을 반복한 뒤 보고서를 응답하는 흐름과 실제 도구 호출 8건의 순서](./ai_agent_request_flow.svg)
 
-*그림 1. Spring AI README 조사 요청의 처리 순서. 위에서 아래로 시간이 흐른다.*
+*그림 1. Spring AI·LangChain4j 비교 요청의 처리 순서. 위쪽은 처리 흐름, 아래쪽 표는 이번 실행의 실제 도구 호출 순서다.*
 
-1. **요청 접수:** `ResearchController`가 `POST /api/research`로 들어온 `query`를 검증한다. `ResearchAgent`가 `runId`와 `ResearchRunState`를 만들고 조사 작업을 시작한다. 이 API는 동기 방식이므로 사용자는 이 시점에 `runId`를 먼저 받지 않고, 최종 응답을 기다린다.
-2. **첫 모델 호출과 도구 선택:** `ResearchAgent`가 질문, 시스템 지침, 이 실행에서 사용할 도구를 `ChatClient`에 전달한다. 모델은 답변 대신 `readGitHubFile`과 인자 `repository: "spring-projects/spring-ai"`, `path: "README.md"`를 반환한다.
-3. **도구 실행과 기록:** `ToolCallingAdvisor`가 모델 응답에 지정된 Java 도구를 실행한다. `ResearchTools`가 호출 예산을 확인한 뒤 `GitHubService`를 통해 GitHub Contents API로 파일을 읽는다. 조회에 성공하면 본문은 도구 결과로 반환하고, 실제 조회 URL과 호출 성공 여부는 `ResearchRunState`에 별도로 기록한다.
-4. **다음 행동 결정:** `ToolCallingAdvisor`가 README 내용을 대화에 추가하고 같은 모델을 다시 호출한다. 이 예에서는 모델이 README를 근거로 요약을 작성하고 추가 도구를 요청하지 않아 루프가 끝난다. 다른 요청에서 자료가 더 필요하면 모델이 `readWebPage`나 다른 도구를 선택해 같은 과정을 반복할 수 있다.
-5. **후처리와 응답:** `ReportService`가 Markdown에 조회 출처를 덧붙이고, `ResearchAgent`가 `reportMarkdown`, `sources`, `toolTrace`, `metrics` 등을 응답 객체에 담아 메모리에 저장한다. `ResearchController`가 이 객체를 반환하면 Spring이 JSON으로 변환해 처음 보낸 요청에 응답한다.
+1. **요청 접수:** `ResearchController`가 `POST /api/research`로 들어온 `query`를 검증한다. `ResearchAgent`가 `runId`와 `ResearchRunState`를 만들고 조사 작업을 시작한다. 이 API는 동기 방식이므로 사용자는 `runId`를 먼저 받지 않고 최종 응답을 기다린다.
+2. **후보 탐색 (그림의 1–3):** `ResearchAgent`가 질문, 시스템 지침, 도구 4종을 `ChatClient`에 전달한다. 모델은 답변 대신 도구 호출을 반환한다. 이번 실행에서는 `searchWeb`으로 `Spring AI vs LangChain4j comparison`을 검색했다. 이 요청은 `TavilyWebSearchService`가 Tavily Search API로 보낸다. 이어서 `searchGitHub`로 `spring-ai`, `langchain4j` 저장소를 검색했다. 검색 결과는 제목·URL·요약으로 이루어진 후보 목록이므로 보고서의 출처로 기록하지 않는다.
+3. **원문 확인 (그림의 4–7):** 모델은 후보 중 공식 자료를 골라 원문을 읽었다. `readGitHubFile`로 두 저장소의 `README.md`를 GitHub Contents API에서 가져왔다. `readWebPage`로는 Spring AI와 LangChain4j의 Agents 문서를 읽었다. 웹 문서는 Tavily를 거치지 않고 `WebPageReader`가 해당 사이트에 직접 HTTP 요청을 보낸다. 본문이 8,000자를 넘으면 잘라서 전달하며, LangChain4j 문서가 이에 해당했다. 조회에 성공할 때마다 `ResearchTools`가 URL을 `ResearchRunState`의 출처 목록에 기록한다.
+4. **보충 검색과 종료 (그림의 8):** 모델은 Spring AI 2.0 GA 시점을 확인하기 위해 `searchWeb`을 한 번 더 호출했다. 이후 다섯 번째 모델 호출에서 도구를 요청하지 않고 보고서를 작성해 루프가 끝났다. 모델 호출 5회 중 앞의 4회는 도구 요청이고 마지막 1회는 최종 답변이다. 도구 호출이 8회이므로 적어도 한 번은 여러 도구를 한꺼번에 요청했다. 다만 어떤 도구가 몇 번째 모델 호출에서 요청됐는지는 `toolTrace`에 기록되지 않는다.
+5. **후처리와 응답:** `ReportService`가 실제로 조회한 출처 4건을 보고서 끝에 덧붙인다. 출처는 GitHub README 2건과 공식 문서 2건이다. 모델이 원문을 조회하지 않고 인용한 URL 9건은 ‘조회 기록이 없는 인용 URL’로 분리한다. 여기에는 저장소 메인 페이지와 블로그 글 등이 포함됐다. `ResearchAgent`가 `reportMarkdown`, `sources`, `toolTrace`, `metrics` 등을 응답 객체에 담아 메모리에 저장한다. `ResearchController`가 이 객체를 반환하면 Spring이 JSON으로 변환해 처음 보낸 요청에 응답한다.
 
 ## 참고 자료
 
