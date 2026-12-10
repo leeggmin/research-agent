@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@15/lib/marked.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<style>
+  body { font-family: "Malgun Gothic", "Noto Sans KR", sans-serif; max-width: 960px; margin: 0 auto; padding: 24px; color: #0f172a; line-height: 1.6; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 90px; padding: 10px; font: inherit; border: 1px solid #cbd5e1; border-radius: 8px; }
+  button { margin-top: 8px; padding: 8px 20px; font: inherit; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+  button:disabled { background: #94a3b8; cursor: default; }
+  #status { margin: 12px 0; color: #475569; }
+  #status.error { color: #b91c1c; }
+  section { margin-top: 20px; }
+  h2 { font-size: 17px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: bold; font-size: 14px; }
+  .COMPLETED { background: #dcfce7; color: #166534; }
+  .PARTIAL { background: #fef9c3; color: #854d0e; }
+  .FAILED { background: #fee2e2; color: #991b1b; }
+  #report { border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 20px; overflow-x: auto; }
+  #report pre { white-space: pre-wrap; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>Research Agent</h1>
+
+<form id="form">
+  <textarea id="query" maxlength="2000" required placeholder="예: GitHub에서 spring-projects/spring-ai의 README.md를 읽고 어떤 프로젝트인지 요약해 줘."></textarea>
+  <button id="submit" type="submit">조사 요청</button>
+</form>
+<div id="status"></div>
+
+<div id="result" class="hidden">
+  <section>
+    <h2>실행 결과</h2>
+    <p id="summary"></p>
+  </section>
+  <section>
+    <h2>도구 호출 기록</h2>
+    <table>
+      <thead><tr><th>도구</th><th>입력</th><th>결과</th><th>시간(ms)</th><th>메시지</th></tr></thead>
+      <tbody id="tools"></tbody>
+    </table>
+  </section>
+  <section>
+    <h2>보고서</h2>
+    <div id="report"></div>
+  </section>
+</div>
+
+<script>
+const form = document.getElementById('form');
+const queryInput = document.getElementById('query');
+const submitButton = document.getElementById('submit');
+const statusBox = document.getElementById('status');
+
+function setStatus(text, isError) {
+  statusBox.textContent = text;
+  statusBox.className = isError ? 'error' : '';
+}
+
+function cell(row, text) {
+  const td = document.createElement('td');
+  td.textContent = text ?? '';
+  row.appendChild(td);
+}
+
+function renderReport(markdown) {
+  const report = document.getElementById('report');
+  // 보고서에는 외부 문서 내용이 섞일 수 있으므로 HTML로 렌더링할 때 반드시 정화한다.
+  if (window.marked && window.DOMPurify) {
+    report.innerHTML = DOMPurify.sanitize(marked.parse(markdown || ''));
+    report.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+  } else {
+    const pre = document.createElement('pre');
+    pre.textContent = markdown || '';
+    report.replaceChildren(pre);
+  }
+}
+
+function render(data) {
+  const m = data.metrics || {};
+  const summary = document.getElementById('summary');
+  const badge = document.createElement('span');
+  badge.className = 'badge ' + data.status;
+  badge.textContent = data.status;
+  summary.replaceChildren(badge, document.createTextNode(
+    ` 종료 사유: ${data.stopReason} · ${(m.durationMs / 1000).toFixed(1)}초 · 모델 ${m.modelCalls}회 · 도구 ${m.toolCalls}회`
+    + ` · 토큰 ${m.totalTokens} · runId ${data.runId}` + (data.error ? ` · 오류: ${data.error}` : '')));
+
+  const tbody = document.getElementById('tools');
+  tbody.replaceChildren();
+  (data.toolTrace || []).forEach(t => {
+    const row = document.createElement('tr');
+    [t.tool, t.input, t.outcome, t.durationMs, t.message].forEach(v => cell(row, v));
+    tbody.appendChild(row);
+  });
+  if (!tbody.children.length) {
+    const row = document.createElement('tr');
+    cell(row, '도구를 호출하지 않았습니다.');
+    row.firstChild.colSpan = 5;
+    tbody.appendChild(row);
+  }
+
+  renderReport(data.reportMarkdown);
+  document.getElementById('result').classList.remove('hidden');
+}
+
+async function errorMessage(response) {
+  try {
+    const body = await response.json();
+    return body.detail || body.title || `HTTP ${response.status}`;
+  } catch {
+    return `HTTP ${response.status}`;
+  }
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const query = queryInput.value.trim();
+  if (!query) return;
+
+  submitButton.disabled = true;
+  document.getElementById('result').classList.add('hidden');
+  const started = Date.now();
+  const tick = () => setStatus(`조사 중... ${Math.floor((Date.now() - started) / 1000)}초 경과 (로컬 모델은 몇 분 걸릴 수 있습니다)`);
+  tick();
+  const timer = setInterval(tick, 1000);
+
+  try {
+    const response = await fetch('/api/research', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query })
+    });
+    if (!response.ok) {
+      setStatus('요청 실패: ' + await errorMessage(response), true);
+      return;
+    }
+    const data = await response.json();
+    render(data);
+    setStatus('');
+    history.replaceState(null, '', '?runId=' + encodeURIComponent(data.runId));
+  } catch (e) {
+    setStatus('서버에 연결하지 못했습니다: ' + e.message, true);
+  } finally {
+    clearInterval(timer);
+    submitButton.disabled = false;
+  }
+});
+
+// ?runId=... 로 열면 서버 메모리에 남아 있는 이전 결과를 다시 보여 준다.
+const runId = new URLSearchParams(location.search).get('runId');
+if (runId) {
+  fetch('/api/research/' + encodeURIComponent(runId))
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('결과를 찾을 수 없습니다. 서버를 재시작하면 이전 결과는 사라집니다.')))
+    .then(data => { queryInput.value = data.query || ''; render(data); })
+    .catch(e => setStatus(e.message, true));
+}
+</script>
+</body>
+</html>

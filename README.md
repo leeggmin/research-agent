@@ -4,16 +4,16 @@ Spring AI 기반 **도구 기반 단일 에이전트**입니다. LLM이 웹 검�
 
 ## 기술 스택
 
-| 항목 | 버전/선택 |
-|---|---|
-| Java | 21 (Gradle toolchain) |
-| Spring Boot | 4.2.0 |
-| Spring AI | 2.1.0 (BOM) |
-| LLM | OpenAI (`spring-ai-starter-model-openai`) |
-| 웹 검색 | Tavily Search API (`WebSearchService` 인터페이스로 교체 가능) |
-| 웹 문서 읽기 | Spring `RestClient` + Jsoup |
-| GitHub | GitHub REST API (읽기 전용) |
-| 관측 | Spring Boot Actuator, Micrometer |
+| 항목         | 버전/선택                                                       |
+| ------------ | --------------------------------------------------------------- |
+| Java         | 21 (Gradle toolchain)                                           |
+| Spring Boot  | 4.2.0                                                           |
+| Spring AI    | 2.1.0 (BOM)                                                     |
+| LLM          | OpenAI (`spring-ai-starter-model-openai`)                     |
+| 웹 검색      | Tavily Search API (`WebSearchService` 인터페이스로 교체 가능) |
+| 웹 문서 읽기 | Spring `RestClient` + Jsoup                                   |
+| GitHub       | GitHub REST API (읽기 전용)                                     |
+| 관측         | Spring Boot Actuator, Micrometer                                |
 
 ## 실행
 
@@ -42,6 +42,10 @@ $env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
 - 모델과 서버가 도구 호출(tool calling)을 지원해야 합니다. vLLM은 서버 실행 시 `--enable-auto-tool-choice`, `--tool-call-parser` 옵션이 필요합니다.
 - 로컬 모델은 응답이 느릴 수 있어 이 프로필에서는 실행 제한 시간을 300초로 늘렸습니다.
 
+### 웹 화면
+
+서버 실행 후 브라우저에서 `http://localhost:8080/`을 열면 질문 입력, 실행 상태·도구 호출 기록, 보고서를 한 화면에서 볼 수 있습니다. 보고서의 Markdown은 CDN의 marked·DOMPurify로 렌더링하며, CDN에 접속할 수 없으면 원문 텍스트로 표시합니다.
+
 ### 요청 예시
 
 ```powershell
@@ -49,11 +53,11 @@ $body = [Text.Encoding]::UTF8.GetBytes('{"query":"Spring AI와 LangChain4j의 �
 Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
-| API | 설명 |
-|---|---|
-| `POST /api/research` | 조사 실행 (동기). 요청: `{"query": "..."}` |
-| `GET /api/research/{runId}` | 최근 실행 결과 조회 (메모리 저장, 최대 100건) |
-| `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭 |
+| API                                           | 설명                                          |
+| --------------------------------------------- | --------------------------------------------- |
+| `POST /api/research`                        | 조사 실행 (동기). 요청: `{"query": "..."}`  |
+| `GET /api/research/{runId}`                 | 최근 실행 결과 조회 (메모리 저장, 최대 100건) |
+| `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭                         |
 
 응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
 
@@ -82,13 +86,13 @@ src/main/resources/prompts/research-agent-system.st   에이전트 행동 지침
 
 ### 실행 제어 (`application.yml`의 `research.agent.*`)
 
-| 설정 | 기본값 | 동작 |
-|---|---|---|
-| `max-tool-calls` | 12 | 초과 호출은 실행하지 않고 `BUDGET_EXHAUSTED` 결과로 "지금까지 정보로 보고서 작성"을 지시 → `PARTIAL` |
-| `max-model-calls` | 20 | 초과 시 루프 중단, 확보한 정보로 부분 보고서 생성 → `PARTIAL` |
-| `timeout` | 120s | 초과 시 실행 취소, 부분 보고서 반환 → `PARTIAL` |
-| `final-answer-reserve` | 30s | 제한 시간 중 이 시간은 보고서 작성용으로 남기고 이후 도구 호출을 거절 |
-| `max-concurrent-runs` | 4 | 초과 요청은 `429` |
+| 설정                     | 기본값 | 동작                                                                                                      |
+| ------------------------ | ------ | --------------------------------------------------------------------------------------------------------- |
+| `max-tool-calls`       | 12     | 초과 호출은 실행하지 않고 `BUDGET_EXHAUSTED` 결과로 "지금까지 정보로 보고서 작성"을 지시 → `PARTIAL` |
+| `max-model-calls`      | 20     | 초과 시 루프 중단, 확보한 정보로 부분 보고서 생성 → `PARTIAL`                                          |
+| `timeout`              | 120s   | 초과 시 실행 취소, 부분 보고서 반환 → `PARTIAL`                                                        |
+| `final-answer-reserve` | 30s    | 제한 시간 중 이 시간은 보고서 작성용으로 남기고 이후 도구 호출을 거절                                     |
+| `max-concurrent-runs`  | 4      | 초과 요청은 `429`                                                                                       |
 
 외부 API는 `research.http.*`의 타임아웃과 제한된 재시도(기본 1회, 네트워크 오류·5xx·429만)를 적용합니다. Spring AI의 `spring.ai.tools.limits.*`는 프레임워크 차원의 안전망으로 설정되어 있습니다.
 
