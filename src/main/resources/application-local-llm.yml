@@ -13,6 +13,6 @@ spring:
 
 research:
   agent:
-    # 로컬 모델은 응답이 느릴 수 있어 실행 제한 시간을 늘린다.
-    timeout: 300s
-    final-answer-reserve: 60s
+    # 로컬 모델은 응답이 느려 긴 문서(입찰 제안요청서 등)를 읽으면 300초를 넘기기도 하므로 넉넉히 둔다.
+    timeout: 600s
+    final-answer-reserve: 90s

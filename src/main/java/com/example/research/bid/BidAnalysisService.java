@@ -8,11 +8,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -27,14 +25,11 @@ import org.springframework.stereotype.Service;
 
 import com.example.research.agent.AgentTask;
 import com.example.research.agent.ResearchAgent;
-import com.example.research.agent.TooManyConcurrentRunsException;
 import com.example.research.bid.NiaBidParser.BidDetail;
-import com.example.research.bid.NiaBidParser.BidNotice;
-import com.example.research.bid.NiaBidParser.BidPage;
 import com.example.research.dto.ResearchResponse;
 import com.example.research.state.ResearchStatus;
 
-/** 입찰공고 분석 실행, 보고서 저장·조회, 새 공고 자동 분석. */
+/** 입찰공고 분석 실행과 보고서 저장·조회. */
 @Service
 public class BidAnalysisService {
 
@@ -44,21 +39,17 @@ public class BidAnalysisService {
     private static final Logger log = LoggerFactory.getLogger(BidAnalysisService.class);
     private static final Pattern REPORT_FILE = Pattern.compile("(\\d{1,10})\\.md");
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final int MAX_LIST_PAGES = 3;
 
     private final ResearchAgent agent;
-    private final NiaBidClient client;
     private final BidDocumentService documents;
     private final NiaBidProperties properties;
     private final Clock clock;
     private final ZoneId zone;
     private final AgentTask task;
 
-    public BidAnalysisService(ResearchAgent agent, NiaBidClient client, BidDocumentService documents,
-            NiaBidProperties properties, Clock clock,
-            @Value("classpath:prompts/bid-analyst-system.st") Resource systemPrompt) {
+    public BidAnalysisService(ResearchAgent agent, BidDocumentService documents, NiaBidProperties properties,
+            Clock clock, @Value("classpath:prompts/bid-analyst-system.st") Resource systemPrompt) {
         this.agent = agent;
-        this.client = client;
         this.documents = documents;
         this.properties = properties;
         this.clock = clock;
@@ -71,53 +62,12 @@ public class BidAnalysisService {
         ResearchResponse response = agent.run("NIA 입찰공고(bcIdx=" + id + ")를 분석해 보고서를 작성해 줘. "
                 + "사업 내용과 입찰 참여에 필요한 요건을 빠짐없이 확인해 줘.", task);
         if (response.status() == ResearchStatus.FAILED) {
-            // 실패한 결과는 저장하지 않아 다음 자동 분석에서 다시 시도되게 한다.
+            // 실패한 결과는 저장하지 않아 다음 추천 실행에서 다시 시도되게 한다.
             log.warn("입찰공고 분석 실패 bcIdx={} runId={} error={}", id, response.runId(), response.error());
             return response;
         }
         save(id, response);
         return response;
-    }
-
-    /** 최근 등록된 공고 중 아직 분석하지 않은 공고를 오래된 순으로 최대 maxPerRun개 분석한다. */
-    public List<String> analyzeNew() {
-        LocalDate since = LocalDate.now(clock.withZone(zone)).minusDays(Math.max(0, properties.lookbackDays()));
-        List<BidNotice> candidates = new ArrayList<>();
-        for (int page = 1; page <= MAX_LIST_PAGES; page++) {
-            BidPage result = client.list(page, null);
-            boolean reachedOlder = false;
-            for (BidNotice notice : result.notices()) {
-                if (notice.postedDate() == null || notice.postedDate().isBefore(since)) {
-                    reachedOlder = true;
-                    continue;
-                }
-                if (!isAnalyzed(notice.bcIdx())) {
-                    candidates.add(notice);
-                }
-            }
-            if (reachedOlder || page >= result.totalPages()) {
-                break;
-            }
-        }
-        List<BidNotice> targets = candidates.reversed().stream().limit(Math.max(0, properties.maxPerRun())).toList();
-        log.info("새 입찰공고 {}건 중 {}건 분석 (기준일 {} 이후)", candidates.size(), targets.size(), since);
-        List<String> analyzed = new ArrayList<>();
-        for (BidNotice notice : targets) {
-            try {
-                ResearchResponse response = analyze(notice.bcIdx());
-                if (response.status() != ResearchStatus.FAILED) {
-                    analyzed.add(notice.bcIdx());
-                }
-            }
-            catch (TooManyConcurrentRunsException ex) {
-                log.warn("동시 실행 한도로 자동 분석을 중단합니다. 남은 공고는 다음 실행에서 분석합니다.");
-                break;
-            }
-            catch (RuntimeException ex) {
-                log.error("입찰공고 자동 분석 실패 bcIdx={}", notice.bcIdx(), ex);
-            }
-        }
-        return analyzed;
     }
 
     public boolean isAnalyzed(String bcIdx) {

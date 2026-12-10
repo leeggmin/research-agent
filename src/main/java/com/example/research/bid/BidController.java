@@ -10,12 +10,16 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.research.agent.TooManyConcurrentRunsException;
 import com.example.research.bid.BidAnalysisService.AnalysisFile;
+import com.example.research.bid.BidProfileStore.BidProfile;
+import com.example.research.bid.BidRecommendationService.RecommendationView;
 import com.example.research.bid.NiaBidParser.BidNotice;
 import com.example.research.bid.NiaBidParser.BidPage;
 import com.example.research.dto.ResearchResponse;
@@ -36,11 +40,16 @@ public class BidController {
 
     private final NiaBidClient client;
     private final BidAnalysisService service;
+    private final BidRecommendationService recommendations;
+    private final BidProfileStore profiles;
     private final NiaBidProperties properties;
 
-    public BidController(NiaBidClient client, BidAnalysisService service, NiaBidProperties properties) {
+    public BidController(NiaBidClient client, BidAnalysisService service, BidRecommendationService recommendations,
+            BidProfileStore profiles, NiaBidProperties properties) {
         this.client = client;
         this.service = service;
+        this.recommendations = recommendations;
+        this.profiles = profiles;
         this.properties = properties;
     }
 
@@ -74,6 +83,24 @@ public class BidController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /** 관심 키워드에 맞는 추천 공고와 실행 상태. */
+    @GetMapping("/recommendations")
+    public RecommendationView recommendations() {
+        return recommendations.view();
+    }
+
+    /** 추천을 백그라운드로 시작한다. 진행 상황은 GET /recommendations로 확인한다. */
+    @PostMapping("/recommendations/run")
+    public ResponseEntity<RecommendationView> runRecommendations() {
+        boolean started = recommendations.startAsync();
+        return ResponseEntity.status(started ? HttpStatus.ACCEPTED : HttpStatus.CONFLICT).body(recommendations.view());
+    }
+
+    @PutMapping("/recommendations/profile")
+    public BidProfile saveProfile(@RequestBody BidProfile profile) {
+        return profiles.save(profile);
+    }
+
     @ExceptionHandler(TooManyConcurrentRunsException.class)
     ProblemDetail handleTooManyRuns(TooManyConcurrentRunsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
@@ -82,5 +109,10 @@ public class BidController {
     @ExceptionHandler(ExternalApiException.class)
     ProblemDetail handleExternal(ExternalApiException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, ex.getMessage());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail handleInvalid(IllegalArgumentException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 }
