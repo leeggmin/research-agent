@@ -3,6 +3,7 @@ package com.example.research.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -42,6 +43,10 @@ import com.example.research.state.ResearchStatus;
 import com.example.research.state.StopReason;
 import com.example.research.state.ToolCallRecord.Outcome;
 import com.example.research.tool.ResearchToolsFactory;
+import com.example.research.tool.ToolExecutor;
+import com.example.research.tool.ToolPolicy;
+import com.example.research.tool.ToolPolicy.Decision;
+import com.example.research.tool.ToolPolicy.Disposition;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -141,10 +146,28 @@ class ResearchAgentTest {
         assertThat(response.error()).contains("401").doesNotContain("sk-abcdefghijkl");
     }
 
+    @Test
+    void policyDenialPreventsModelSelectedToolFromExecuting() {
+        ScriptedChatModel model = new ScriptedChatModel(
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "\"}")),
+                call -> text("# 보고서"));
+        ToolPolicy policy = call -> new Decision(Disposition.DENY, "test");
+
+        ResearchResponse response = agent(model, budget(12, 20, Duration.ofSeconds(30)), policy).research("조사");
+
+        verifyNoInteractions(pageReader);
+        assertThat(response.toolTrace()).extracting("outcome").containsExactly(Outcome.BLOCKED);
+        assertThat(response.sources()).isEmpty();
+    }
+
     private ResearchAgent agent(ChatModel model, ResearchProperties properties) {
+        return agent(model, properties, call -> new Decision(Disposition.ALLOW, "test"));
+    }
+
+    private ResearchAgent agent(ChatModel model, ResearchProperties properties, ToolPolicy policy) {
         Clock clock = Clock.systemUTC();
         ResearchToolsFactory toolsFactory = new ResearchToolsFactory(webSearch, pageReader, mock(GitHubService.class),
-                properties, clock);
+                properties, clock, new ToolExecutor(policy));
         return new ResearchAgent(ChatClient.builder(model).build(), toolsFactory, new ReportService(),
                 new ResearchRunRepository(properties), properties, executor, new SimpleMeterRegistry(), clock,
                 new ClassPathResource("prompts/research-agent-system.st"));

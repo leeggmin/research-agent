@@ -1,0 +1,1 @@
+nemoguardrails[cel,server]==0.25.0

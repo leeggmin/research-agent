@@ -28,6 +28,7 @@ import com.example.research.agent.ResearchAgent;
 import com.example.research.bid.NiaBidParser.BidDetail;
 import com.example.research.dto.ResearchResponse;
 import com.example.research.state.ResearchStatus;
+import com.example.research.tool.ToolExecutor;
 
 /** 입찰공고 분석 실행과 보고서 저장·조회. */
 @Service
@@ -45,20 +46,23 @@ public class BidAnalysisService {
     private final NiaBidProperties properties;
     private final Clock clock;
     private final ZoneId zone;
-    private final AgentTask task;
+    private final Resource systemPrompt;
+    private final ToolExecutor toolExecutor;
 
     public BidAnalysisService(ResearchAgent agent, BidDocumentService documents, NiaBidProperties properties,
-            Clock clock, @Value("classpath:prompts/bid-analyst-system.st") Resource systemPrompt) {
+            Clock clock, @Value("classpath:prompts/bid-analyst-system.st") Resource systemPrompt, ToolExecutor toolExecutor) {
         this.agent = agent;
         this.documents = documents;
         this.properties = properties;
         this.clock = clock;
         this.zone = ZoneId.of(properties.zone());
-        this.task = new AgentTask(systemPrompt, state -> new BidTools(state, documents, clock));
+        this.systemPrompt = systemPrompt;
+        this.toolExecutor = toolExecutor;
     }
 
     public ResearchResponse analyze(String bcIdx) {
         String id = BidDocumentService.requireBcIdx(bcIdx);
+        AgentTask task = new AgentTask(systemPrompt, state -> new BidTools(state, documents, clock, toolExecutor, id));
         ResearchResponse response = agent.run("NIA 입찰공고(bcIdx=" + id + ")를 분석해 보고서를 작성해 줘. "
                 + "사업 내용과 입찰 참여에 필요한 요건을 빠짐없이 확인해 줘.", task);
         if (response.status() == ResearchStatus.FAILED) {

@@ -26,6 +26,7 @@ import com.example.research.dto.ResearchResponse;
 import com.example.research.dto.RunMetrics;
 import com.example.research.state.ResearchStatus;
 import com.example.research.state.StopReason;
+import com.example.research.tool.ToolExecutor;
 
 class BidAnalysisServiceTest {
 
@@ -62,7 +63,7 @@ class BidAnalysisServiceTest {
     private BidAnalysisService service() {
         var properties = new NiaBidProperties(true, "0 30 9 * * *", "Asia/Seoul", "https://www.nia.or.kr", "78336", 30, 5,
                 List.of("AI"), List.of(), Duration.ZERO, outputDir, 1_000_000, 100_000);
-        return new BidAnalysisService(agent, documents, properties, clock, new ByteArrayResource("지침".getBytes()));
+        return new BidAnalysisService(agent, documents, properties, clock, new ByteArrayResource("지침".getBytes()), mock(ToolExecutor.class));
     }
 
     private static ResearchResponse response(ResearchStatus status) {

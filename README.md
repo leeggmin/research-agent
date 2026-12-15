@@ -148,7 +148,42 @@ src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이
 - 모든 도구는 읽기 전용이며 파일 저장·명령 실행 도구는 제공하지 않습니다. 보고서는 API 응답으로만 반환합니다.
 - 오류 메시지의 API 키/토큰 패턴은 마스킹합니다.
 
+
+#### NeMo Guardrails SDK
+
+Spring의 `ToolExecutor`가 실제 도구를 실행하기 전에 Python 서비스에 정책 검사를 요청합니다. 서비스는 NeMo Guardrails 0.25 SDK의 `Guardrails.check_async()`를 IORails 엔진으로 호출합니다.
+
+- 에이전트별 허용 목록, 도구 인자의 JSON Schema, `readBidDocument`의 CEL 오프셋 규칙을 검사합니다. 입찰 도구는 애플리케이션이 분석 요청에 지정한 공고만 조회할 수 있습니다. `readWebPage`는 정책 허용 후에도 기존 URL 안전성 검사를 수행합니다.
+- 정책 검사는 사전 도구 호출에 적용되며 모델 없이 동작합니다. 검사 거부나 평가 장애 시 도구 결과와 추적에 `BLOCKED`가 표시됩니다. 애플리케이션 로그에서 실행 ID, 도구명, 정책 판단 및 버전을 확인할 수 있습니다.
+
+Python 3.11~3.13 가상 환경에서 아래 명령으로 서비스를 실행합니다. Spring은 `http://127.0.0.1:8765`에 접속합니다.
+
+```sh
+python -m pip install -r guardrails/nemo/requirements.txt
+DO_NOT_TRACK=1 python -m uvicorn service:app --app-dir guardrails/nemo --host 127.0.0.1 --port 8765
+```
+
+`RESEARCH_TOOL_POLICY_BASE_URL`로 주소를, `RESEARCH_TOOL_POLICY_TIMEOUT_MS`로 타임아웃을 바꿀 수 있습니다. 기본 타임아웃은 2초입니다. 정책 서버는 에이전트에서 접근하는 내부 주소에 바인딩합니다.
+
+[NVIDIA NeMo Guardrails 0.25 검사 API](https://docs.nvidia.com/nemo/guardrails/v0.25.0/run-guardrailed-inference/using-python-apis/check-messages) · [NeMo CEL 가드레일](https://docs.nvidia.com/nemo/guardrails/v0.25.0/configure-guardrails/guardrail-catalog/cel)
+
 ## 테스트
+
+LLM과 애플리케이션 서버 없이 정책 클라이언트와 도구 실행기를 포함한 Java 단위 테스트를 실행합니다. 정책 HTTP 응답은 테스트에서 모의합니다.
+
+```sh
+./gradlew test --tests 'com.example.research.agent.*' --tests 'com.example.research.bid.*' \
+  --tests 'com.example.research.service.*' --tests 'com.example.research.trend.*' \
+  --tests 'com.example.research.tool.*'
+```
+
+SDK 설치 후 Python 서비스의 정책 검사 함수를 실제 IORails 엔진으로 테스트합니다. 이 테스트에도 모델이나 서버 실행이 필요 없습니다.
+
+```sh
+python -B -m unittest discover -s guardrails/nemo -v
+```
+
+기존 Spring 컨텍스트 테스트를 포함해 실행하려면 아래 명령을 사용합니다.
 
 ```powershell
 .\gradlew.bat test
