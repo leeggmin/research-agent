@@ -19,7 +19,8 @@ import com.example.research.service.WebSearchService.SearchHit;
 import com.example.research.state.Observation;
 import com.example.research.state.ResearchRunState;
 import com.example.research.state.Source;
-import com.example.research.tool.ToolPolicy.Agent;
+import com.example.research.tool.AcsPolicy.Agent;
+import com.example.research.tool.ToolExecutor.Output;
 
 /**
  * 조사 에이전트가 사용하는 읽기 전용 도구. 실행 단위 상태({@link ResearchRunState})를 공유하므로 조사 요청마다 새로 생성한다.
@@ -70,9 +71,9 @@ public class ResearchTools {
         String input = timeRange == null || timeRange.isBlank() ? query : query + " [" + timeRange + "]";
         return execute("searchWeb", new WebSearchArguments(query, timeRange), input, () -> {
             List<SearchHit> hits = webSearch.search(query, properties.webSearch().maxResults(), timeRange);
-            hits.forEach(hit -> state.addObservation(
-                    new Observation("searchWeb", hit.title(), hit.url(), excerpt(hit.snippet()))));
-            return hits;
+            return new Output<>(hits, List.of(), hits.stream()
+                    .map(hit -> new Observation("searchWeb", hit.title(), hit.url(), excerpt(hit.snippet())))
+                    .toList());
         }, hits -> hits.size() + "건");
     }
 
@@ -83,9 +84,9 @@ public class ResearchTools {
             @ToolParam(description = "조회할 문서의 전체 URL (http 또는 https)") String url) {
         return execute("readWebPage", new UrlArguments(url), url, () -> {
             PageContent page = pageReader.read(url);
-            state.addSource(new Source(page.finalUrl(), page.title(), Source.SourceType.WEB_PAGE, clock.instant()));
-            state.addObservation(new Observation("readWebPage", page.title(), page.requestedUrl(), excerpt(page.text())));
-            return page;
+            Source source = new Source(page.finalUrl(), page.title(), Source.SourceType.WEB_PAGE, clock.instant());
+            Observation observation = new Observation("readWebPage", page.title(), page.requestedUrl(), excerpt(page.text()));
+            return new Output<>(page, List.of(source), List.of(observation));
         }, page -> page.text().length() + "자" + (page.truncated() ? " (잘림)" : ""));
     }
 
@@ -96,9 +97,9 @@ public class ResearchTools {
             @ToolParam(description = "GitHub 저장소 검색어") String query) {
         return execute("searchGitHub", new QueryArguments(query), query, () -> {
             List<RepositoryHit> hits = gitHub.searchRepositories(query);
-            hits.forEach(hit -> state.addObservation(
-                    new Observation("searchGitHub", hit.fullName(), hit.url(), excerpt(hit.description()))));
-            return hits;
+            return new Output<>(hits, List.of(), hits.stream()
+                    .map(hit -> new Observation("searchGitHub", hit.fullName(), hit.url(), excerpt(hit.description())))
+                    .toList());
         }, hits -> hits.size() + "건");
     }
 
@@ -113,14 +114,14 @@ public class ResearchTools {
                 repository + ":" + path + (ref == null ? "" : "@" + ref), () -> {
             FileContent file = gitHub.readFile(repository, path, ref);
             String title = file.repository() + "/" + file.path();
-            state.addSource(new Source(file.htmlUrl(), title, Source.SourceType.GITHUB_FILE, clock.instant()));
-            state.addObservation(new Observation("readGitHubFile", title, file.htmlUrl(), excerpt(file.content())));
-            return file;
+            Source source = new Source(file.htmlUrl(), title, Source.SourceType.GITHUB_FILE, clock.instant());
+            Observation observation = new Observation("readGitHubFile", title, file.htmlUrl(), excerpt(file.content()));
+            return new Output<>(file, List.of(source), List.of(observation));
         }, file -> file.content().length() + "자" + (file.truncated() ? " (잘림)" : ""));
     }
 
     private <T> ToolResult<T> execute(String tool, Object arguments, String input,
-            Supplier<T> action, Function<T, String> summary) {
+            Supplier<Output<T>> action, Function<T, String> summary) {
         return toolExecutor.execute(state, Agent.RESEARCH, null, tool, arguments, input, action, summary);
     }
 

@@ -25,9 +25,10 @@ import org.springframework.stereotype.Service;
 
 import com.example.research.agent.AgentTask;
 import com.example.research.agent.ResearchAgent;
-import com.example.research.bid.NiaBidParser.BidDetail;
 import com.example.research.dto.ResearchResponse;
 import com.example.research.state.ResearchStatus;
+import com.example.research.state.Source;
+import com.example.research.tool.AcsPolicy.Agent;
 import com.example.research.tool.ToolExecutor;
 
 /** 입찰공고 분석 실행과 보고서 저장·조회. */
@@ -62,7 +63,8 @@ public class BidAnalysisService {
 
     public ResearchResponse analyze(String bcIdx) {
         String id = BidDocumentService.requireBcIdx(bcIdx);
-        AgentTask task = new AgentTask(systemPrompt, state -> new BidTools(state, documents, clock, toolExecutor, id));
+        AgentTask task = new AgentTask(systemPrompt, Agent.BID, id,
+                state -> new BidTools(state, documents, clock, toolExecutor, id));
         ResearchResponse response = agent.run("NIA 입찰공고(bcIdx=" + id + ")를 분석해 보고서를 작성해 줘. "
                 + "사업 내용과 입찰 참여에 필요한 요건을 빠짐없이 확인해 줘.", task);
         if (response.status() == ResearchStatus.FAILED) {
@@ -112,16 +114,13 @@ public class BidAnalysisService {
     }
 
     private void save(String bcIdx, ResearchResponse response) {
-        String title = bcIdx;
         String url = NiaBidParser.viewUrl(properties.baseUrl(), properties.boardId(), bcIdx);
-        try {
-            BidDetail detail = documents.detail(bcIdx);
-            title = detail.title();
-            url = detail.url();
-        }
-        catch (RuntimeException ex) {
-            log.debug("보고서 머리말용 공고 정보를 가져오지 못했습니다 bcIdx={}", bcIdx, ex);
-        }
+        String title = response.sources().stream()
+                .filter(source -> source.type() == Source.SourceType.DOCUMENT && url.equals(source.url()))
+                .map(Source::title)
+                .filter(name -> name != null && !name.isBlank())
+                .findFirst()
+                .orElse(bcIdx);
         var m = response.metrics();
         String header = """
                 <!-- title: %s -->

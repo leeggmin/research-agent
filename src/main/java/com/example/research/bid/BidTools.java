@@ -17,8 +17,9 @@ import com.example.research.service.ExternalApiException;
 import com.example.research.state.Observation;
 import com.example.research.state.ResearchRunState;
 import com.example.research.state.Source;
+import com.example.research.tool.AcsPolicy.Agent;
 import com.example.research.tool.ToolExecutor;
-import com.example.research.tool.ToolPolicy.Agent;
+import com.example.research.tool.ToolExecutor.Output;
 import com.example.research.tool.ToolResult;
 
 /** 입찰공고 분석 에이전트의 읽기 전용 도구. 실행 상태를 공유하므로 분석 요청마다 새로 만든다. */
@@ -70,13 +71,14 @@ public class BidTools {
                     detail.url()));
             detail.attachments().forEach(a -> docs.add(
                     new DocumentInfo(a.fileNo(), a.name(), BidDocumentService.isSupported(a.name()), a.url())));
-            state.addSource(new Source(detail.url(), detail.title(), Source.SourceType.DOCUMENT, clock.instant()));
-            state.addObservation(new Observation("getBidNotice", detail.title(), detail.url(),
-                    ToolExecutor.excerpt(detail.bodyText(), 300)));
+            Source source = new Source(detail.url(), detail.title(), Source.SourceType.DOCUMENT, clock.instant());
+            Observation observation = new Observation("getBidNotice", detail.title(), detail.url(),
+                    ToolExecutor.excerpt(detail.bodyText(), 300));
             String preview = detail.bodyText().length() <= PREVIEW_CHARS ? detail.bodyText()
                     : detail.bodyText().substring(0, PREVIEW_CHARS) + "…";
-            return new NoticeInfo(detail.bcIdx(), detail.title(), detail.postedDate(), detail.department(), detail.url(),
-                    List.copyOf(docs), preview);
+            NoticeInfo info = new NoticeInfo(detail.bcIdx(), detail.title(), detail.postedDate(), detail.department(),
+                    detail.url(), List.copyOf(docs), preview);
+            return new Output<>(info, List.of(source), List.of(observation));
         }, info -> "문서 " + info.documents().size() + "개");
     }
 
@@ -94,8 +96,8 @@ public class BidTools {
             if (terms.isEmpty()) {
                 throw new ExternalApiException("검색할 키워드를 하나 이상 입력하세요.");
             }
-            BidDocument doc = recordDocument("searchBidDocument", documents.document(bcIdx, docId));
-            return doc.search(terms);
+            BidDocument doc = documents.document(bcIdx, docId);
+            return documentOutput("searchBidDocument", doc, doc.search(terms));
         }, r -> r.passages().size() + "개 구간" + (r.notFound().isEmpty() ? "" : ", 못 찾음 " + r.notFound()));
     }
 
@@ -109,19 +111,19 @@ public class BidTools {
         int start = offset == null ? 0 : offset;
         return execute("readBidDocument", new ReadArguments(bcIdx, docId, start),
                 bcIdx + ":" + docId + "@" + start, () -> {
-            BidDocument doc = recordDocument("readBidDocument", documents.document(bcIdx, docId));
-            return doc.read(start);
+            BidDocument doc = documents.document(bcIdx, docId);
+            return documentOutput("readBidDocument", doc, doc.read(start));
         }, c -> c.text().length() + "자 / 전체 " + c.totalChars() + "자");
     }
 
-    private BidDocument recordDocument(String tool, BidDocument doc) {
-        state.addSource(new Source(doc.url(), doc.name(), Source.SourceType.DOCUMENT, clock.instant()));
-        state.addObservation(new Observation(tool, doc.name(), doc.url(), ToolExecutor.excerpt(doc.text(), 300)));
-        return doc;
+    private <T> Output<T> documentOutput(String tool, BidDocument doc, T data) {
+        Source source = new Source(doc.url(), doc.name(), Source.SourceType.DOCUMENT, clock.instant());
+        Observation observation = new Observation(tool, doc.name(), doc.url(), ToolExecutor.excerpt(doc.text(), 300));
+        return new Output<>(data, List.of(source), List.of(observation));
     }
 
     private <T> ToolResult<T> execute(String tool, Object arguments, String input,
-            Supplier<T> action, Function<T, String> summary) {
+            Supplier<Output<T>> action, Function<T, String> summary) {
         return toolExecutor.execute(state, Agent.BID, noticeId, tool, arguments, input, action, summary);
     }
 }

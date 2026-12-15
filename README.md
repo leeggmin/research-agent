@@ -151,19 +151,20 @@ src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이
 
 #### ACS + OPA 가드레일
 
-이 브랜치는 ACS의 사전 도구 호출 훅과 판단·집행 구조를 현재 에이전트에 적용한 PoC입니다.
+이 브랜치는 ACS의 네 가지 훅과 판단 집행 구조를 현재 에이전트에 적용한 PoC입니다. Spring 내부 Guardian이 각 훅에서 OPA Data API를 호출합니다.
 
-```text
-Spring AI 도구 → ToolExecutor (Hook/PEP) → AcsOpaGuardian → OPA/Rego (PDP)
-                         ↓ ALLOW일 때만
-                         도구 실행
-```
+| 훅 | 검사 시점 | 차단 동작 |
+| --- | --- | --- |
+| `userMessage` | 사용자 입력 또는 동향·입찰 작업에서 만든 요청을 첫 모델 호출에 전달하기 전 | 모델 호출 없이 `POLICY_BLOCKED` 반환 |
+| `toolCallRequest` | 모델이 제안한 도구를 실행하기 전 | 도구를 실행하지 않고 `BLOCKED` 반환 |
+| `toolCallResult` | 실행한 도구의 결과 또는 오류를 다음 모델 호출에 전달하기 전 | `BLOCKED` 반환. 결과에서 만든 출처와 관찰 기록도 보관하지 않음 |
+| `agentResponse` | 출처를 포함한 최종·부분 보고서를 저장하거나 반환하기 전 | 원문과 관련 필드를 제외하고 `POLICY_BLOCKED` 반환 |
 
-- Guardian은 Spring 프로세스 안에서 동작하며 OPA의 Data API를 호출합니다. 적용 범위는 사전 도구 훅과 판단 집행입니다. ACS Core의 표준 JSON-RPC 통신, 핸드셰이크, 서명과 세션 감사 체인은 적용 범위 밖입니다.
-- `policy/tool_authz.rego`에서 에이전트별 읽기 도구 허용 목록과 인자를 검사합니다. 입찰 도구는 애플리케이션이 분석 요청에 지정한 공고만 조회할 수 있습니다. `readWebPage`는 정책 허용 후에도 기존 URL 안전성 검사를 수행합니다.
-- 정책이 허용했을 때만 실행합니다. 거부나 평가 장애 시 도구 결과와 추적에 `BLOCKED`가 표시됩니다. 애플리케이션 로그에서 실행 ID, 도구명, 정책 판단 및 버전을 확인할 수 있습니다.
+- `policy/tool_authz.rego`는 인자, 허용된 도구, 요청·보고서 길이, 일부 자격 증명 패턴을 검사합니다. 입찰 도구는 애플리케이션이 분석 요청에 지정한 공고만 조회합니다. `readWebPage`는 정책 허용 후에도 기존 URL 안전성 검사를 수행합니다.
+- 평가 장애 시 차단합니다. 로그에서 실행 ID, 훅, 도구 호출 ID, 정책 판단 및 버전을 확인할 수 있습니다.
+- 훅 이벤트는 이 PoC의 OPA 입력 형식을 사용합니다. ACS Core의 표준 JSON-RPC 통신, 핸드셰이크, 서명과 세션 감사 체인은 적용 범위 밖입니다.
 
-애플리케이션을 실행할 때 OPA 1.x를 먼저 시작합니다. 정책 판단 엔드포인트는 Spring에서 `http://127.0.0.1:8181`을 기본으로 사용합니다.
+애플리케이션을 실행할 때 이 브랜치의 Rego 정책으로 OPA 1.x를 먼저 시작합니다. 정책 판단 엔드포인트는 Spring에서 `http://127.0.0.1:8181`을 기본으로 사용합니다.
 
 ```sh
 opa run --server --addr 127.0.0.1:8181 policy/tool_authz.rego
@@ -171,7 +172,7 @@ opa run --server --addr 127.0.0.1:8181 policy/tool_authz.rego
 
 `RESEARCH_TOOL_POLICY_BASE_URL`로 주소를, `RESEARCH_TOOL_POLICY_TIMEOUT_MS`로 타임아웃을 바꿀 수 있습니다. 기본 타임아웃은 2초입니다. 정책 서버는 에이전트에서 접근하는 내부 주소에 바인딩합니다.
 
-[OWASP ACS 명세](https://owasp-genai-acs.org/docs/spec/instrument/specification/) · [OPA Data API](https://www.openpolicyagent.org/docs/rest-api#data-api)
+[OWASP ACS 훅 명세](https://owasp-genai-acs.org/docs/spec/instrument/hooks/) · [OPA Data API](https://www.openpolicyagent.org/docs/rest-api#data-api)
 
 ## 테스트
 

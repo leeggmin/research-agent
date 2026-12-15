@@ -1,5 +1,7 @@
 package com.example.research.tool;
 
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -8,29 +10,37 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.example.research.service.ExternalApiException;
+import com.example.research.state.Observation;
 import com.example.research.state.ResearchRunState;
 import com.example.research.state.ResearchRunState.ToolBudgetDecision;
+import com.example.research.state.Source;
 import com.example.research.state.ToolCallRecord;
 import com.example.research.state.ToolCallRecord.Outcome;
-import com.example.research.tool.ToolPolicy.Agent;
-import com.example.research.tool.ToolPolicy.Call;
-import com.example.research.tool.ToolPolicy.Decision;
-import com.example.research.tool.ToolPolicy.Disposition;
+import com.example.research.tool.AcsPolicy.Agent;
+import com.example.research.tool.AcsPolicy.Event;
+import com.example.research.tool.AcsPolicy.Hook;
 
-/** 모든 에이전트 도구에 공통으로 적용하는 실행 예산 확인, 호출 기록, 오류 변환. */
+/** 모든 에이전트 도구에 공통으로 적용하는 실행 예산 확인, ACS 정책 집행, 호출 기록. */
 @Component
 public final class ToolExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(ToolExecutor.class);
 
-    private final ToolPolicy policy;
+    private final AcsGuard guard;
 
-    public ToolExecutor(ToolPolicy policy) {
-        this.policy = policy;
+    public ToolExecutor(AcsGuard guard) {
+        this.guard = guard;
+    }
+
+    /** Evidence stays local to the tool call until its result is allowed. */
+    public record Output<T>(T data, List<Source> sources, List<Observation> observations) {
+    }
+
+    private record ResultPayload(ToolResult<?> result, List<Source> sources, List<Observation> observations) {
     }
 
     public <T> ToolResult<T> execute(ResearchRunState state, Agent agent, String noticeId, String tool,
-            Object arguments, String input, Supplier<T> action, Function<T, String> summary) {
+            Object arguments, String input, Supplier<Output<T>> action, Function<T, String> summary) {
         String safeInput = abbreviate(input, 200);
         ToolBudgetDecision decision = state.tryAcquireToolCall();
         if (decision != ToolBudgetDecision.GRANTED) {
@@ -38,20 +48,8 @@ public final class ToolExecutor {
         }
 
         long start = System.nanoTime();
-        Decision verdict;
-        try {
-            verdict = policy.evaluate(new Call(state.runId(), agent, noticeId, tool, arguments));
-            if (verdict == null) {
-                throw new IllegalStateException("Missing policy decision");
-            }
-        }
-        catch (RuntimeException ex) {
-            log.warn("[{}] 도구 정책 평가 실패 {} ({})", state.runId(), tool, ex.getClass().getSimpleName());
-            return block(state, tool, start, "정책 판단을 확인할 수 없어 도구 호출이 차단되었습니다.");
-        }
-        log.info("[{}] 도구 정책 판단 {} agent={} decision={} version={}", state.runId(), tool, agent,
-                verdict.disposition(), verdict.policyVersion());
-        if (verdict.disposition() != Disposition.ALLOW) {
+        String callId = UUID.randomUUID().toString();
+        if (!guard.allows(new Event(Hook.TOOL_CALL_REQUEST, state.runId(), agent, noticeId, tool, callId, arguments))) {
             return block(state, tool, start, "보안 정책에 따라 도구 호출이 차단되었습니다.");
         }
         decision = state.checkToolExecutionWindow();
@@ -59,29 +57,37 @@ public final class ToolExecutor {
             return rejectBudget(state, tool, safeInput, decision);
         }
 
-        start = System.nanoTime();
+        Output<T> output;
+        String resultSummary;
+        ToolResult<T> result;
+        Outcome outcome;
         try {
-            T data = action.get();
-            long elapsed = elapsedMillis(start);
-            String resultSummary = summary.apply(data);
-            state.recordToolCall(new ToolCallRecord(tool, safeInput, Outcome.SUCCESS, elapsed, resultSummary));
-            log.info("[{}] 도구 성공 {} {}ms", state.runId(), tool, elapsed);
+            output = action.get();
+            resultSummary = summary.apply(output.data());
             int remaining = Math.max(0, state.maxToolCalls() - state.toolCalls());
-            return ToolResult.ok(data, "남은 도구 호출 가능 횟수: " + remaining + "회");
+            result = ToolResult.ok(output.data(), "남은 도구 호출 가능 횟수: " + remaining + "회");
+            outcome = Outcome.SUCCESS;
         }
         catch (RuntimeException ex) {
-            long elapsed = elapsedMillis(start);
-            String message = ex instanceof ExternalApiException ? ex.getMessage()
+            resultSummary = ex instanceof ExternalApiException ? ex.getMessage()
                     : "도구 실행 중 예기치 못한 오류가 발생했습니다 (" + ex.getClass().getSimpleName() + ")";
-            state.recordToolCall(new ToolCallRecord(tool, safeInput, Outcome.ERROR, elapsed, message));
-            if (ex instanceof ExternalApiException) {
-                log.warn("[{}] 도구 실패 {} {}ms", state.runId(), tool, elapsed);
-            }
-            else {
-                log.error("[{}] 도구 오류 {} {}ms ({})", state.runId(), tool, elapsed, ex.getClass().getSimpleName());
-            }
-            return ToolResult.error(message + " 다른 검색어나 다른 출처를 시도하거나, 확인하지 못한 항목으로 기록하세요.");
+            log.warn("[{}] 도구 실패 {} ({})", state.runId(), tool, ex.getClass().getSimpleName());
+            result = ToolResult.error(resultSummary + " 다른 검색어나 다른 출처를 시도하거나, 확인하지 못한 항목으로 기록하세요.");
+            output = new Output<>(null, List.of(), List.of());
+            outcome = Outcome.ERROR;
         }
+
+        ResultPayload payload = new ResultPayload(result, output.sources(), output.observations());
+        if (!guard.allows(new Event(Hook.TOOL_CALL_RESULT, state.runId(), agent, noticeId, tool, callId, payload))) {
+            return block(state, tool, start, "보안 정책에 따라 도구 결과가 차단되었습니다.");
+        }
+
+        output.sources().forEach(state::addSource);
+        output.observations().forEach(state::addObservation);
+        long elapsed = elapsedMillis(start);
+        state.recordToolCall(new ToolCallRecord(tool, safeInput, outcome, elapsed, resultSummary));
+        log.info("[{}] 도구 처리 {} outcome={} {}ms", state.runId(), tool, outcome, elapsed);
+        return result;
     }
 
     private static <T> ToolResult<T> rejectBudget(ResearchRunState state, String tool, String input,

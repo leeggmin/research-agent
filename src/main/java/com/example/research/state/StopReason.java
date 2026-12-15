@@ -9,6 +9,8 @@ public enum StopReason {
     MODEL_CALL_LIMIT,
     /** 전체 실행 시간 제한에 도달함 */
     TIMEOUT,
+    /** ACS 정책이 요청 또는 응답을 차단함 */
+    POLICY_BLOCKED,
     /** 예외로 중단됨 */
     ERROR
 }

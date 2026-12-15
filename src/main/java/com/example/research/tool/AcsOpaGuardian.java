@@ -12,9 +12,9 @@ import com.example.research.config.AgentConfig;
 
 import tools.jackson.databind.JsonNode;
 
-/** In-process Guardian for the ACS-style pre-tool hook. OPA supplies the deterministic decision. */
+/** In-process Guardian for the ACS-style hooks. OPA supplies the deterministic decision. */
 @Component
-final class AcsOpaGuardian implements ToolPolicy {
+final class AcsOpaGuardian implements AcsPolicy {
 
     private static final String DECISION_PATH = "/v1/data/research_agent/tool_authz/decision";
 
@@ -28,11 +28,11 @@ final class AcsOpaGuardian implements ToolPolicy {
     }
 
     @Override
-    public Decision evaluate(Call call) {
+    public Decision evaluate(Event event) {
         JsonNode response = client.post()
                 .uri(opaBaseUrl + DECISION_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("input", call))
+                .body(Map.of("input", event))
                 .retrieve()
                 .onStatus(status -> !status.is2xxSuccessful(), (request, result) -> {
                     throw new IllegalStateException("OPA decision request failed");

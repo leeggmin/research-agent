@@ -3,6 +3,7 @@ package com.example.research.agent;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -44,9 +46,12 @@ import com.example.research.state.StopReason;
 import com.example.research.state.ToolCallRecord.Outcome;
 import com.example.research.tool.ResearchToolsFactory;
 import com.example.research.tool.ToolExecutor;
-import com.example.research.tool.ToolPolicy;
-import com.example.research.tool.ToolPolicy.Decision;
-import com.example.research.tool.ToolPolicy.Disposition;
+import com.example.research.tool.AcsGuard;
+import com.example.research.tool.AcsPolicy;
+import com.example.research.tool.AcsPolicy.Decision;
+import com.example.research.tool.AcsPolicy.Disposition;
+import com.example.research.tool.AcsPolicy.Event;
+import com.example.research.tool.AcsPolicy.Hook;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -151,7 +156,7 @@ class ResearchAgentTest {
         ScriptedChatModel model = new ScriptedChatModel(
                 call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "\"}")),
                 call -> text("# 보고서"));
-        ToolPolicy policy = call -> new Decision(Disposition.DENY, "test");
+        AcsPolicy policy = deny(Hook.TOOL_CALL_REQUEST);
 
         ResearchResponse response = agent(model, budget(12, 20, Duration.ofSeconds(30)), policy).research("조사");
 
@@ -160,17 +165,85 @@ class ResearchAgentTest {
         assertThat(response.sources()).isEmpty();
     }
 
+    @Test
+    void rejectsUserMessageBeforeModelCallAndDoesNotEchoIt() {
+        ScriptedChatModel model = new ScriptedChatModel(call -> text("# 보고서"));
+
+        ResearchResponse response = agent(model, budget(12, 20, Duration.ofSeconds(30)), deny(Hook.USER_MESSAGE))
+                .research("보안 정책에 의해 거부되는 원문");
+
+        assertThat(model.prompts).isEmpty();
+        assertThat(response.status()).isEqualTo(ResearchStatus.FAILED);
+        assertThat(response.stopReason()).isEqualTo(StopReason.POLICY_BLOCKED);
+        assertThat(response.query()).isEmpty();
+        assertThat(response.metrics().modelCalls()).isZero();
+    }
+
+    @Test
+    void deniedToolResultReachesNeitherTheModelNorThePartialReport() {
+        String rejectedText = "비공개 도구 응답";
+        when(pageReader.read(DOC_URL)).thenReturn(new PageContent(DOC_URL, DOC_URL, rejectedText, rejectedText, false));
+        ScriptedChatModel model = new ScriptedChatModel(
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "\"}")),
+                call -> { throw new IllegalStateException("model unavailable"); });
+
+        ResearchResponse response = agent(model, budget(12, 20, Duration.ofSeconds(30)), deny(Hook.TOOL_CALL_RESULT))
+                .research("조사");
+
+        verify(pageReader).read(DOC_URL);
+        assertThat(model.prompts.get(1).getInstructions()).filteredOn(ToolResponseMessage.class::isInstance)
+                .singleElement().satisfies(message -> {
+                    var toolResponse = (ToolResponseMessage) message;
+                    assertThat(toolResponse.getResponses()).singleElement().satisfies(item ->
+                            assertThat(item.responseData()).contains("BLOCKED").doesNotContain(rejectedText));
+                });
+        assertThat(response.toolTrace()).extracting("outcome").containsExactly(Outcome.BLOCKED);
+        assertThat(response.sources()).isEmpty();
+        assertThat(response.reportMarkdown()).doesNotContain(rejectedText, DOC_URL);
+    }
+
+    @Test
+    void deniesFinalizedResponseBeforeReturningOrSavingIt() {
+        ScriptedChatModel model = new ScriptedChatModel(call -> text("# 공개를 거부할 보고서"));
+        ResearchProperties properties = budget(12, 20, Duration.ofSeconds(30));
+        var repository = new ResearchRunRepository(properties);
+        var events = new CopyOnWriteArrayList<Event>();
+        AcsPolicy policy = event -> {
+            events.add(event);
+            return deny(Hook.AGENT_RESPONSE).evaluate(event);
+        };
+
+        ResearchResponse response = agent(model, properties, policy, repository).research("질문");
+
+        assertThat(events).extracting(Event::hook).containsExactly(Hook.USER_MESSAGE, Hook.AGENT_RESPONSE);
+        assertThat(events.getLast().payload()).isInstanceOfSatisfying(ResearchResponse.class,
+                candidate -> assertThat(candidate.reportMarkdown()).contains("공개를 거부할 보고서", "실제 조회한 출처"));
+        assertThat(response.stopReason()).isEqualTo(StopReason.POLICY_BLOCKED);
+        assertThat(response.reportMarkdown()).doesNotContain("공개를 거부할 보고서");
+        assertThat(repository.findById(response.runId())).contains(response);
+    }
+
+    private static AcsPolicy deny(Hook hook) {
+        return event -> new Decision(event.hook() == hook ? Disposition.DENY : Disposition.ALLOW, "test");
+    }
+
     private ResearchAgent agent(ChatModel model, ResearchProperties properties) {
         return agent(model, properties, call -> new Decision(Disposition.ALLOW, "test"));
     }
 
-    private ResearchAgent agent(ChatModel model, ResearchProperties properties, ToolPolicy policy) {
+    private ResearchAgent agent(ChatModel model, ResearchProperties properties, AcsPolicy policy) {
+        return agent(model, properties, policy, new ResearchRunRepository(properties));
+    }
+
+    private ResearchAgent agent(ChatModel model, ResearchProperties properties, AcsPolicy policy,
+            ResearchRunRepository repository) {
         Clock clock = Clock.systemUTC();
+        var guard = new AcsGuard(policy);
         ResearchToolsFactory toolsFactory = new ResearchToolsFactory(webSearch, pageReader, mock(GitHubService.class),
-                properties, clock, new ToolExecutor(policy));
+                properties, clock, new ToolExecutor(guard));
         return new ResearchAgent(ChatClient.builder(model).build(), toolsFactory, new ReportService(),
-                new ResearchRunRepository(properties), properties, executor, new SimpleMeterRegistry(), clock,
-                new ClassPathResource("prompts/research-agent-system.st"));
+                repository, properties, executor, new SimpleMeterRegistry(), clock,
+                new ClassPathResource("prompts/research-agent-system.st"), guard);
     }
 
     private static ResearchProperties budget(int maxToolCalls, int maxModelCalls, Duration timeout) {

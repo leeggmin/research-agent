@@ -2,6 +2,7 @@ package com.example.research.agent;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +33,10 @@ import com.example.research.state.ResearchRunState;
 import com.example.research.state.ResearchStatus;
 import com.example.research.state.StopReason;
 import com.example.research.state.ToolCallRecord;
+import com.example.research.tool.AcsGuard;
+import com.example.research.tool.AcsPolicy.Agent;
+import com.example.research.tool.AcsPolicy.Event;
+import com.example.research.tool.AcsPolicy.Hook;
 import com.example.research.tool.ResearchToolsFactory;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -57,11 +62,12 @@ public class ResearchAgent {
     private final Clock clock;
     private final Resource systemPrompt;
     private final Semaphore runPermits;
+    private final AcsGuard guard;
 
     public ResearchAgent(ChatClient chatClient, ResearchToolsFactory toolsFactory, ReportService reportService,
             ResearchRunRepository repository, ResearchProperties properties,
             @Qualifier("researchAgentExecutor") ExecutorService executor, MeterRegistry meterRegistry, Clock clock,
-            @Value("classpath:prompts/research-agent-system.st") Resource systemPrompt) {
+            @Value("classpath:prompts/research-agent-system.st") Resource systemPrompt, AcsGuard guard) {
         this.chatClient = chatClient;
         this.toolsFactory = toolsFactory;
         this.reportService = reportService;
@@ -71,11 +77,12 @@ public class ResearchAgent {
         this.meterRegistry = meterRegistry;
         this.clock = clock;
         this.systemPrompt = systemPrompt;
+        this.guard = guard;
         this.runPermits = new Semaphore(Math.max(1, properties.agent().maxConcurrentRuns()));
     }
 
     public ResearchResponse research(String query) {
-        return run(query, new AgentTask(systemPrompt, toolsFactory::create));
+        return run(query, new AgentTask(systemPrompt, Agent.RESEARCH, null, toolsFactory::create));
     }
 
     /**
@@ -99,6 +106,10 @@ public class ResearchAgent {
         String runId = "research-" + UUID.randomUUID().toString().substring(0, 13);
         ResearchRunState state = new ResearchRunState(runId, query, properties.agent(), clock);
         log.info("[{}] 조사 시작 (maxToolCalls={}, timeout={})", runId, state.maxToolCalls(), properties.agent().timeout());
+
+        if (!guard.allows(new Event(Hook.USER_MESSAGE, runId, task.agent(), task.noticeId(), null, null, query))) {
+            return finish(blockedResponse(state, "보안 정책에 따라 요청이 차단되었습니다."));
+        }
 
         Future<ChatResponse> future = executor.submit(() -> chatClient.prompt()
                 .system(s -> s.text(task.systemPrompt())
@@ -164,17 +175,31 @@ public class ResearchAgent {
             status = stopReason == StopReason.ERROR ? ResearchStatus.FAILED : ResearchStatus.PARTIAL;
         }
 
-        long durationMs = state.elapsedMillis();
-        RunMetrics metrics = new RunMetrics(durationMs, state.modelCalls(), state.toolCalls(), state.rejectedToolCalls(),
-                state.promptTokens(), state.completionTokens(), state.promptTokens() + state.completionTokens());
         ResearchResponse response = new ResearchResponse(runId, status, stopReason, query, report.markdown(),
-                state.sources(), report.unverifiedCitations(), state.toolTrace(), metrics, error, state.startedAt());
+                state.sources(), report.unverifiedCitations(), state.toolTrace(), metrics(state), error, state.startedAt());
+        if (!guard.allows(new Event(Hook.AGENT_RESPONSE, runId, task.agent(), task.noticeId(), null, null, response))) {
+            return finish(blockedResponse(state, "보안 정책에 따라 보고서 전달이 차단되었습니다."));
+        }
+        return finish(response);
+    }
 
+    private static ResearchResponse blockedResponse(ResearchRunState state, String message) {
+        return new ResearchResponse(state.runId(), ResearchStatus.FAILED, StopReason.POLICY_BLOCKED, "", message,
+                List.of(), List.of(), List.of(), metrics(state), message, state.startedAt());
+    }
+
+    private static RunMetrics metrics(ResearchRunState state) {
+        return new RunMetrics(state.elapsedMillis(), state.modelCalls(), state.toolCalls(), state.rejectedToolCalls(),
+                state.promptTokens(), state.completionTokens(), state.promptTokens() + state.completionTokens());
+    }
+
+    private ResearchResponse finish(ResearchResponse response) {
         repository.save(response);
         recordMetrics(response);
+        RunMetrics metrics = response.metrics();
         log.info("[{}] 조사 종료 status={} stopReason={} durationMs={} modelCalls={} toolCalls={} rejected={} tokens={}",
-                runId, status, stopReason, durationMs, metrics.modelCalls(), metrics.toolCalls(),
-                metrics.rejectedToolCalls(), metrics.totalTokens());
+                response.runId(), response.status(), response.stopReason(), metrics.durationMs(), metrics.modelCalls(),
+                metrics.toolCalls(), metrics.rejectedToolCalls(), metrics.totalTokens());
         return response;
     }
 

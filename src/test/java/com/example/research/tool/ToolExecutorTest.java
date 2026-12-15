@@ -6,8 +6,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,9 +17,12 @@ import org.junit.jupiter.params.provider.EnumSource;
 import com.example.research.config.ResearchProperties;
 import com.example.research.state.ResearchRunState;
 import com.example.research.state.ToolCallRecord.Outcome;
-import com.example.research.tool.ToolPolicy.Agent;
-import com.example.research.tool.ToolPolicy.Decision;
-import com.example.research.tool.ToolPolicy.Disposition;
+import com.example.research.tool.AcsPolicy.Agent;
+import com.example.research.tool.AcsPolicy.Decision;
+import com.example.research.tool.AcsPolicy.Disposition;
+import com.example.research.tool.AcsPolicy.Event;
+import com.example.research.tool.AcsPolicy.Hook;
+import com.example.research.tool.ToolExecutor.Output;
 
 class ToolExecutorTest {
 
@@ -27,20 +31,26 @@ class ToolExecutorTest {
 
     @Test
     void executesOnlyAfterPolicyAllowsAndChecksTrustedContext() {
-        AtomicBoolean evaluated = new AtomicBoolean();
-        var executor = new ToolExecutor(call -> {
-            assertThat(call.runId()).isEqualTo("unit-run");
-            assertThat(call.agent()).isEqualTo(Agent.BID);
-            assertThat(call.noticeId()).isEqualTo("102");
-            assertThat(call.arguments()).isEqualTo(Map.of("bcIdx", "102"));
-            evaluated.set(true);
+        var request = new AtomicReference<Event>();
+        var executor = new ToolExecutor(new AcsGuard(event -> {
+            assertThat(event.runId()).isEqualTo("unit-run");
+            assertThat(event.agent()).isEqualTo(Agent.BID);
+            assertThat(event.noticeId()).isEqualTo("102");
+            if (event.hook() == Hook.TOOL_CALL_REQUEST) {
+                assertThat(event.payload()).isEqualTo(Map.of("bcIdx", "102"));
+                request.set(event);
+            }
+            else {
+                assertThat(event.hook()).isEqualTo(Hook.TOOL_CALL_RESULT);
+                assertThat(event.toolCallId()).isEqualTo(request.get().toolCallId()).isNotBlank();
+            }
             return new Decision(Disposition.ALLOW, "test");
-        });
+        }));
 
         ToolResult<String> result = executor.execute(state, Agent.BID, "102", "getBidNotice",
                 Map.of("bcIdx", "102"), "102", () -> {
-                    assertThat(evaluated).isTrue();
-                    return "notice";
+                    assertThat(request.get()).isNotNull();
+                    return new Output<>("notice", List.of(), List.of());
                 }, String::toString);
 
         assertThat(result.status()).isEqualTo(ToolResult.OK);
@@ -50,26 +60,26 @@ class ToolExecutorTest {
     @ParameterizedTest
     @EnumSource(value = Disposition.class, names = "ALLOW", mode = EnumSource.Mode.EXCLUDE)
     void blocksEveryNonAllowDisposition(Disposition disposition) {
-        assertBlocked(new ToolExecutor(call -> new Decision(disposition, "test")));
+        assertBlocked(new ToolExecutor(new AcsGuard(call -> new Decision(disposition, "test"))));
     }
 
     @Test
     void blocksWhenPolicyCannotBeReached() {
-        assertBlocked(new ToolExecutor(call -> {
+        assertBlocked(new ToolExecutor(new AcsGuard(call -> {
             throw new IllegalStateException("internal details");
-        }));
+        })));
     }
 
     @Test
     void blocksWhenPolicyReturnsNoDecision() {
-        assertBlocked(new ToolExecutor(call -> null));
+        assertBlocked(new ToolExecutor(new AcsGuard(call -> null)));
     }
 
     @Test
     void skipsPolicyAfterCallBudgetIsExhausted() {
         state.tryAcquireToolCall();
-        ToolPolicy policy = mock(ToolPolicy.class);
-        var executor = new ToolExecutor(policy);
+        AcsPolicy policy = mock(AcsPolicy.class);
+        var executor = new ToolExecutor(new AcsGuard(policy));
 
         ToolResult<String> result = executor.execute(state, Agent.RESEARCH, null, "searchWeb",
                 Map.of("query", "query"), "query", this::unexpectedAction, String::toString);
@@ -80,10 +90,10 @@ class ToolExecutorTest {
 
     @Test
     void blocksExecutionIfCancelledWhilePolicyWasChecking() {
-        var executor = new ToolExecutor(call -> {
+        var executor = new ToolExecutor(new AcsGuard(call -> {
             state.cancel();
             return new Decision(Disposition.ALLOW, "test");
-        });
+        }));
 
         ToolResult<String> result = executor.execute(state, Agent.RESEARCH, null, "searchWeb",
                 Map.of("query", "query"), "query", this::unexpectedAction, String::toString);
@@ -106,7 +116,7 @@ class ToolExecutorTest {
         });
     }
 
-    private String unexpectedAction() {
+    private Output<String> unexpectedAction() {
         throw new AssertionError("Tool executed without permission");
     }
 }
