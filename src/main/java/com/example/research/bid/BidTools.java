@@ -18,6 +18,7 @@ import com.example.research.state.Observation;
 import com.example.research.state.ResearchRunState;
 import com.example.research.state.Source;
 import com.example.research.tool.ToolExecutor;
+import com.example.research.tool.ToolPolicy.Agent;
 import com.example.research.tool.ToolResult;
 
 /** 입찰공고 분석 에이전트의 읽기 전용 도구. 실행 상태를 공유하므로 분석 요청마다 새로 만든다. */
@@ -36,11 +37,25 @@ public class BidTools {
     private final ResearchRunState state;
     private final BidDocumentService documents;
     private final Clock clock;
+    private final ToolExecutor toolExecutor;
+    private final String noticeId;
 
-    public BidTools(ResearchRunState state, BidDocumentService documents, Clock clock) {
+    private record NoticeArguments(String bcIdx) {
+    }
+
+    private record SearchArguments(String bcIdx, String docId, String keywords) {
+    }
+
+    private record ReadArguments(String bcIdx, String docId, int offset) {
+    }
+
+    public BidTools(ResearchRunState state, BidDocumentService documents, Clock clock, ToolExecutor toolExecutor,
+            String noticeId) {
         this.state = state;
         this.documents = documents;
         this.clock = clock;
+        this.toolExecutor = toolExecutor;
+        this.noticeId = noticeId;
     }
 
     @Tool(name = "getBidNotice", description = """
@@ -48,7 +63,7 @@ public class BidTools {
             documents의 docId는 'body'(공고 본문: 입찰개요·일정·참가자격 등) 또는 첨부파일 번호(공고서, 제안요청서 등)이다.
             분석을 시작할 때 가장 먼저 호출한다.""")
     public ToolResult<NoticeInfo> getBidNotice(@ToolParam(description = "공고 번호 bcIdx (숫자)") String bcIdx) {
-        return execute("getBidNotice", bcIdx, () -> {
+        return execute("getBidNotice", new NoticeArguments(bcIdx), bcIdx, () -> {
             BidDetail detail = documents.detail(bcIdx);
             List<DocumentInfo> docs = new java.util.ArrayList<>();
             docs.add(new DocumentInfo(BidDocumentService.BODY, "공고 본문 (" + detail.bodyText().length() + "자)", true,
@@ -72,7 +87,8 @@ public class BidTools {
             @ToolParam(description = "공고 번호 bcIdx") String bcIdx,
             @ToolParam(description = "문서 ID: 'body' 또는 첨부파일 번호") String docId,
             @ToolParam(description = "쉼표로 구분한 키워드 (최대 8개). 예: 입찰참가자격, 사업기간, 사업예산, 평가") String keywords) {
-        return execute("searchBidDocument", bcIdx + ":" + docId + " [" + keywords + "]", () -> {
+        return execute("searchBidDocument", new SearchArguments(bcIdx, docId, keywords),
+                bcIdx + ":" + docId + " [" + keywords + "]", () -> {
             List<String> terms = Arrays.stream(keywords == null ? new String[0] : keywords.split("[,，]"))
                     .map(String::strip).filter(k -> !k.isEmpty()).limit(MAX_KEYWORDS).toList();
             if (terms.isEmpty()) {
@@ -91,7 +107,8 @@ public class BidTools {
             @ToolParam(description = "문서 ID: 'body' 또는 첨부파일 번호") String docId,
             @ToolParam(description = "읽기 시작 위치(글자 수). 처음부터 읽으려면 0 또는 생략", required = false) Integer offset) {
         int start = offset == null ? 0 : offset;
-        return execute("readBidDocument", bcIdx + ":" + docId + "@" + start, () -> {
+        return execute("readBidDocument", new ReadArguments(bcIdx, docId, start),
+                bcIdx + ":" + docId + "@" + start, () -> {
             BidDocument doc = recordDocument("readBidDocument", documents.document(bcIdx, docId));
             return doc.read(start);
         }, c -> c.text().length() + "자 / 전체 " + c.totalChars() + "자");
@@ -103,7 +120,8 @@ public class BidTools {
         return doc;
     }
 
-    private <T> ToolResult<T> execute(String tool, String input, Supplier<T> action, Function<T, String> summary) {
-        return ToolExecutor.execute(state, tool, input, action, summary);
+    private <T> ToolResult<T> execute(String tool, Object arguments, String input,
+            Supplier<T> action, Function<T, String> summary) {
+        return toolExecutor.execute(state, Agent.BID, noticeId, tool, arguments, input, action, summary);
     }
 }

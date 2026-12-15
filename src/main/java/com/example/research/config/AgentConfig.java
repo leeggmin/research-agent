@@ -2,11 +2,13 @@ package com.example.research.config;
 
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +24,7 @@ public class AgentConfig {
 
     public static final String API_REST_CLIENT = "apiRestClient";
     public static final String WEB_PAGE_REST_CLIENT = "webPageRestClient";
+    public static final String TOOL_POLICY_REST_CLIENT = "toolPolicyRestClient";
 
     @Bean
     ChatClient researchChatClient(ChatClient.Builder builder) {
@@ -56,6 +59,20 @@ public class AgentConfig {
                 .requestFactory(requestFactory(properties.http(), HttpClient.Redirect.NEVER))
                 .defaultHeader("User-Agent", properties.http().userAgent())
                 .build();
+    }
+
+    @Bean
+    @Qualifier(TOOL_POLICY_REST_CLIENT)
+    RestClient toolPolicyRestClient(RestClient.Builder builder,
+            @Value("${research.tool-policy.timeout-ms}") long timeoutMs) {
+        Duration timeout = Duration.ofMillis(timeoutMs);
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
+        factory.setReadTimeout(timeout);
+        return builder.clone().requestFactory(factory).build();
     }
 
     private static JdkClientHttpRequestFactory requestFactory(ResearchProperties.Http http, HttpClient.Redirect redirect) {

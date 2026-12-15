@@ -5,6 +5,7 @@ public record ToolCallRecord(String tool, String input, Outcome outcome, long du
     public enum Outcome {
         SUCCESS,
         ERROR,
+        BLOCKED,
         /** 호출 한도 또는 시간 예산 초과로 실행하지 않음 */
         REJECTED
     }

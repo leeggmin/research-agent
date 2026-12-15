@@ -59,11 +59,9 @@ public final class ResearchRunState {
     }
 
     public ToolBudgetDecision tryAcquireToolCall() {
-        if (cancelled) {
-            return reject(ToolBudgetDecision.CANCELLED);
-        }
-        if (!clock.instant().isBefore(toolDeadline)) {
-            return reject(ToolBudgetDecision.TIME_BUDGET_EXHAUSTED);
+        ToolBudgetDecision window = checkToolExecutionWindow();
+        if (window != ToolBudgetDecision.GRANTED) {
+            return window;
         }
         while (true) {
             int current = toolCalls.get();
@@ -74,6 +72,17 @@ public final class ResearchRunState {
                 return ToolBudgetDecision.GRANTED;
             }
         }
+    }
+
+    /** 원격 정책 평가 후 실행 시간이 남아 있는지 기존 호출 한도를 다시 차감하지 않고 확인한다. */
+    public ToolBudgetDecision checkToolExecutionWindow() {
+        if (cancelled || Thread.currentThread().isInterrupted()) {
+            return reject(ToolBudgetDecision.CANCELLED);
+        }
+        if (!clock.instant().isBefore(toolDeadline)) {
+            return reject(ToolBudgetDecision.TIME_BUDGET_EXHAUSTED);
+        }
+        return ToolBudgetDecision.GRANTED;
     }
 
     private ToolBudgetDecision reject(ToolBudgetDecision decision) {
