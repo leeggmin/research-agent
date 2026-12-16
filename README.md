@@ -27,6 +27,7 @@ $env:SPRING_AI_OPENAI_CHAT_MODEL = "<선택: 모델명>"  # 도구 호출을 지
 ```
 
 API 키는 환경변수로만 전달하고 Git에 커밋하지 않습니다.
+
 ### 로컬 LLM으로 실행 (OpenAI 호환 서버)
 
 OpenAI 대신 vLLM, LM Studio 등 OpenAI 호환 API를 제공하는 로컬 서버를 사용하려면 `local-llm` 프로필로 실행합니다. 설정은 `src/main/resources/application-local-llm.yml`에 있으며, 이 프로필에서는 `OPENAI_API_KEY`가 필요 없습니다.
@@ -50,13 +51,13 @@ $env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
 
 `research.trend.*` 설정에 따라 매일 오전 9시(Asia/Seoul)에 같은 에이전트가 설정된 주제의 최근 24시간 동향을 조사하고, 보고서를 `reports/trends/{날짜}-tech-trends.md`로 저장합니다. 같은 날 다시 실행하면 시각이 붙은 새 파일로 저장하며, `reports/`는 Git에서 제외됩니다. 저장된 보고서는 `http://localhost:8080/trends.html`에서 보고, **지금 실행** 버튼으로 예약 시각을 기다리지 않고 실행할 수 있습니다.
 
-| 설정 | 기본값 | 설명 |
-|---|---|---|
-| `research.trend.enabled` | `true` | 예약 실행 여부. `false`여도 수동 실행 가능 |
-| `research.trend.cron` / `zone` | `0 0 9 * * *` / `Asia/Seoul` | 실행 시각 (초 분 시 일 월 요일) |
-| `research.trend.topics` | AI 에이전트 프레임워크 외 2개 | 조사 주제 목록 |
-| `research.trend.time-range` | `day` | 웹 검색의 발행일 기준 기간 (`day`, `week`, `month`, `year`) |
-| `research.trend.output-dir` | `reports/trends` | 보고서 저장 폴더 (실행 위치 기준) |
+| 설정                               | 기본값                           | 설명                                                                |
+| ---------------------------------- | -------------------------------- | ------------------------------------------------------------------- |
+| `research.trend.enabled`         | `true`                         | 예약 실행 여부. `false`여도 수동 실행 가능                        |
+| `research.trend.cron` / `zone` | `0 0 9 * * *` / `Asia/Seoul` | 실행 시각 (초 분 시 일 월 요일)                                     |
+| `research.trend.topics`          | AI 에이전트 프레임워크 외 2개    | 조사 주제 목록                                                      |
+| `research.trend.time-range`      | `day`                          | 웹 검색의 발행일 기준 기간 (`day`, `week`, `month`, `year`) |
+| `research.trend.output-dir`      | `reports/trends`               | 보고서 저장 폴더 (실행 위치 기준)                                   |
 
 - 최신 자료 검색은 Tavily의 `time_range`를 사용하므로 `TAVILY_API_KEY`가 필요합니다. 키가 없으면 에이전트가 GitHub 릴리스 페이지 등으로 대신 조사하고, 그 사실을 보고서에 적습니다.
 - 예약 실행은 서버가 켜져 있어야 동작하며, 그 시각에 꺼져 있었다면 나중에 따로 실행하지 않습니다.
@@ -88,15 +89,15 @@ Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType '
 | --------------------------------------------- | --------------------------------------------- |
 | `POST /api/research`                        | 조사 실행 (동기). 요청: `{"query": "..."}`  |
 | `GET /api/research/{runId}`                 | 최근 실행 결과 조회 (메모리 저장, 최대 100건) |
-| `GET /api/trends`                            | 동향 조사 예약 설정과 저장된 보고서 목록      |
-| `POST /api/trends/run`                       | 동향 조사 즉시 실행 (동기)                    |
-| `GET /api/trends/{fileName}`                 | 저장된 동향 보고서 Markdown 조회              |
-| `GET /api/bids?page=&keyword=`               | NIA 입찰공고 목록 (분석 여부 포함)            |
-| `POST /api/bids/{bcIdx}/analysis`            | 공고 분석 실행 (동기)                         |
-| `GET /api/bids/{bcIdx}/analysis`             | 저장된 공고 분석 보고서 Markdown 조회         |
-| `GET /api/bids/recommendations`              | 추천 공고 목록과 실행 상태                    |
-| `POST /api/bids/recommendations/run`         | 추천 실행 시작 (백그라운드, 실행 중이면 409)  |
-| `PUT /api/bids/recommendations/profile`      | 관심·제외 키워드 저장                         |
+| `GET /api/trends`                           | 동향 조사 예약 설정과 저장된 보고서 목록      |
+| `POST /api/trends/run`                      | 동향 조사 즉시 실행 (동기)                    |
+| `GET /api/trends/{fileName}`                | 저장된 동향 보고서 Markdown 조회              |
+| `GET /api/bids?page=&keyword=`              | NIA 입찰공고 목록 (분석 여부 포함)            |
+| `POST /api/bids/{bcIdx}/analysis`           | 공고 분석 실행 (동기)                         |
+| `GET /api/bids/{bcIdx}/analysis`            | 저장된 공고 분석 보고서 Markdown 조회         |
+| `GET /api/bids/recommendations`             | 추천 공고 목록과 실행 상태                    |
+| `POST /api/bids/recommendations/run`        | 추천 실행 시작 (백그라운드, 실행 중이면 409)  |
+| `PUT /api/bids/recommendations/profile`     | 관심·제외 키워드 저장                        |
 | `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭                         |
 
 응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
@@ -148,7 +149,6 @@ src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이
 - 모든 도구는 읽기 전용이며 파일 저장·명령 실행 도구는 제공하지 않습니다. 보고서는 API 응답으로만 반환합니다.
 - 오류 메시지의 API 키/토큰 패턴은 마스킹합니다.
 
-
 #### NeMo Guardrails SDK
 
 Spring의 `ToolExecutor`가 실제 도구를 실행하기 전에 Python 서비스에 정책 검사를 요청합니다. 서비스는 NeMo Guardrails 0.25 SDK의 `Guardrails.check_async()`를 IORails 엔진으로 호출합니다.
@@ -161,6 +161,12 @@ Python 3.11~3.13 가상 환경에서 아래 명령으로 서비스를 실행합�
 ```sh
 python -m pip install -r guardrails/nemo/requirements.txt
 DO_NOT_TRACK=1 python -m uvicorn service:app --app-dir guardrails/nemo --host 127.0.0.1 --port 8765
+```
+
+```powershell
+python -m pip install -r guardrails/nemo/requirements.txt
+$env:DO_NOT_TRACK = "1"
+python -m uvicorn service:app --app-dir guardrails/nemo --host 127.0.0.1 --port 8765
 ```
 
 `RESEARCH_TOOL_POLICY_BASE_URL`로 주소를, `RESEARCH_TOOL_POLICY_TIMEOUT_MS`로 타임아웃을 바꿀 수 있습니다. 기본 타임아웃은 2초입니다. 정책 서버는 에이전트에서 접근하는 내부 주소에 바인딩합니다.
