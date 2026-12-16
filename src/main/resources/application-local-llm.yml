@@ -7,7 +7,7 @@ spring:
       base-url: ${LOCAL_LLM_BASE_URL:http://192.168.200.230:8002/v1}
       # 인증이 없는 로컬 서버도 있지만 OpenAI 클라이언트에는 값이 필요하므로 임의 값을 기본으로 둔다.
       api-key: ${LOCAL_LLM_API_KEY:local-llm}
-      timeout: 300s
+      timeout: 600s
       chat:
         model: ${LOCAL_LLM_MODEL:inkling-2-mini}
 
