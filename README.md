@@ -27,17 +27,40 @@ $env:SPRING_AI_OPENAI_CHAT_MODEL = "<선택: 모델명>"  # 도구 호출을 지
 ```
 
 API 키는 환경변수로만 전달하고 Git에 커밋하지 않습니다.
+
 ### 로컬 LLM으로 실행 (OpenAI 호환 서버)
 
-OpenAI 대신 vLLM, LM Studio 등 OpenAI 호환 API를 제공하는 로컬 서버를 사용하려면 `local-llm` 프로필로 실행합니다. 설정은 `src/main/resources/application-local-llm.yml`에 있으며, 이 프로필에서는 `OPENAI_API_KEY`가 필요 없습니다.
+OpenAI 대신 vLLM, LM Studio 등 OpenAI 호환 API를 제공하는 로컬 서버를 사용하려면 `local-llm` 프로필로 실행합니다. 아래 명령은 **프로젝트 루트의 PowerShell**에서 실행합니다. 설정은 `src/main/resources/application-local-llm.yml`에 있으며, 이 프로필에서는 `OPENAI_API_KEY`가 필요 없습니다.
 
-```powershell
-$env:LOCAL_LLM_BASE_URL = "http://192.168.200.230:8002/v1"  # 선택: 기본값과 다를 때만 설정, /v1 까지 포함
-$env:LOCAL_LLM_MODEL    = "inkling-2-mini"                  # 선택: 서버의 /v1/models 에 표시되는 모델 ID
-$env:LOCAL_LLM_API_KEY  = "<선택: 서버에 인증이 설정된 경우>"
+1. **JDK 21 확인:** `java -version`으로 확인합니다. 17 등 다른 버전이 나오면 JDK 21을 설치하고 `JAVA_HOME`과 `Path`를 해당 JDK로 설정한 뒤 새 PowerShell을 엽니다.
+2. **모델 서버 확인:** 기본 주소는 `http://192.168.200.230:8002/v1`, 기본 모델 ID는 `inkling-2-mini`입니다. 다른 서버를 쓴다면 아래 환경변수를 바꿉니다. `/v1/models`에서 모델 ID가 보이는지 확인합니다.
 
-.\gradlew.bat bootRun --args='--spring.profiles.active=local-llm'
-```
+   ```powershell
+   Invoke-RestMethod http://192.168.200.230:8002/v1/models
+   ```
+
+3. **OPA 1.x 실행:** 별도 PowerShell에서 아래 명령을 실행한 채로 둡니다. OPA가 설치되어 있지 않다면 Docker Desktop을 켠 뒤 Docker 명령을 사용할 수 있습니다. OPA가 꺼져 있으면 앱이 떠 있어도 에이전트 요청은 정책 검사에서 차단됩니다.
+
+   ```powershell
+   # OPA가 설치된 경우
+   opa run --server --addr 127.0.0.1:8181 policy/tool_authz.rego
+
+   # Docker를 사용하는 경우 (위 명령 대신 실행)
+   docker run --rm --name research-opa -p 127.0.0.1:8181:8181 -v "${PWD}/policy:/policy:ro" openpolicyagent/opa:latest run --server --addr 0.0.0.0:8181 /policy/tool_authz.rego
+   ```
+
+4. **앱 실행:** 새 PowerShell에서 실행합니다. 기본 모델 주소와 ID를 쓰면 환경변수 세 줄은 생략할 수 있습니다.
+
+   ```powershell
+   # 기본값과 다를 때만 지정
+   # $env:LOCAL_LLM_BASE_URL = "http://<모델 서버 주소>:<포트>/v1"
+   # $env:LOCAL_LLM_MODEL = "<모델 ID>"
+   # $env:LOCAL_LLM_API_KEY = "<서버 인증 키>"
+
+   .\gradlew.bat bootRun --args='--spring.profiles.active=local-llm'
+   ```
+
+5. **동작 확인:** `http://localhost:8080/actuator/health`에서 기동 상태를 확인하고, `http://localhost:8080/`에서 질문을 입력합니다. OPA 정책과 연결 방법은 아래 [ACS + OPA 가드레일](#acs--opa-가드레일)을 참고합니다.
 
 - 모델과 서버가 도구 호출(tool calling)을 지원해야 합니다. vLLM은 서버 실행 시 `--enable-auto-tool-choice`, `--tool-call-parser` 옵션이 필요합니다.
 - 로컬 모델은 응답이 느릴 수 있어 이 프로필에서는 실행 제한 시간을 600초로 늘렸습니다.
@@ -99,7 +122,7 @@ Invoke-RestMethod -Method Post http://localhost:8080/api/research -ContentType '
 | `PUT /api/bids/recommendations/profile`      | 관심·제외 키워드 저장                         |
 | `GET /actuator/metrics/research.agent.runs` | 실행 시간/횟수 메트릭                         |
 
-응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(조회 없이 인용된 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
+응답 필드: `runId`, `status`(COMPLETED/PARTIAL/FAILED), `stopReason`, `reportMarkdown`, `sources`(실제 조회한 출처), `unverifiedCitations`(보고서에 적혔지만 원문 조회 기록은 없는 URL), `toolTrace`, `metrics`(durationMs, modelCalls, toolCalls, rejectedToolCalls, 토큰 수), `error`.
 
 ## 구조
 
@@ -127,7 +150,7 @@ src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이
 1. `ChatClient`에 시스템 지침, 사용자 요청, 실행 단위 도구(`ResearchTools`)를 등록하고 호출합니다.
 2. Spring AI 2.x의 `ToolCallingAdvisor`가 "모델 호출 → 도구 실행 → 결과를 대화에 추가 → 모델 재호출"을 도구 호출이 없을 때까지 반복합니다. 다음 도구 선택과 종료 판단은 LLM이 합니다(별도 Planner 없음).
 3. `AgentGuardAdvisor`(order `HIGHEST_PRECEDENCE + 1000`, 즉 도구 루프 내부)가 매 모델 호출 전 시간·호출 한도를 검사하고 호출 후 사용량을 기록합니다.
-4. 최종 응답은 `ReportService`가 후처리합니다: 실제 조회한 출처 목록을 덧붙이고, 조회하지 않은 URL 인용을 `unverifiedCitations`로 분리합니다.
+4. 최종 응답은 `ReportService`가 후처리합니다: 실제 조회한 출처 목록을 덧붙이고, 보고서에 적혔지만 원문 조회 기록은 없는 URL을 `unverifiedCitations`로 분리합니다.
 
 ### 실행 제어 (`application.yml`의 `research.agent.*`)
 
@@ -160,15 +183,28 @@ src/main/resources/prompts/bid-analyst-system.st      입찰공고 분석 에이
 | `toolCallResult` | 실행한 도구의 결과 또는 오류를 다음 모델 호출에 전달하기 전 | `BLOCKED` 반환. 결과에서 만든 출처와 관찰 기록도 보관하지 않음 |
 | `agentResponse` | 출처를 포함한 최종·부분 보고서를 저장하거나 반환하기 전 | 원문과 관련 필드를 제외하고 `POLICY_BLOCKED` 반환 |
 
-- `policy/tool_authz.rego`는 인자, 허용된 도구, 요청·보고서 길이, 일부 자격 증명 패턴을 검사합니다. 입찰 도구는 애플리케이션이 분석 요청에 지정한 공고만 조회합니다. `readWebPage`는 정책 허용 후에도 기존 URL 안전성 검사를 수행합니다.
+#### 현재 구현의 실행 흐름과 예시
+
+아래는 `POST /api/research`에 `{"query":"Spring AI 도구 호출 방식을 조사해 줘"}`를 보내고 모델이 `searchWeb`을 선택한 경우의 흐름입니다. Spring이 각 훅의 `hook`, 실행 ID(`runId`), 에이전트 종류(`RESEARCH` 또는 `BID`), 검사할 내용(`payload`)을 OPA의 `/v1/data/research_agent/tool_authz/decision`으로 보냅니다. 도구 훅에는 도구 이름과 같은 `toolCallId`도 보냅니다. OPA의 `allow: true`일 때만 다음 단계로 갑니다.
+
+| 순서 | 훅과 OPA에 전달하는 내용 | 현재 정책의 판단 예시 | 거부되면 |
+| --- | --- | --- | --- |
+| 1 | `userMessage`: `/api/research`에서는 사용자가 입력한 질문(앞뒤 공백 제거). 예약 동향 조사에서는 앱이 만든 날짜·주제별 조사 요청, 입찰 분석에서는 앱이 만든 특정 공고 분석 요청 | 요청 문장이 비어 있지 않고 8,000자 이하이며 아래에 설명한 키·토큰 형태가 없으면 허용. 이 규칙은 `RESEARCH`와 `BID`에 모두 적용 | 모델을 호출하지 않음. 응답은 `FAILED` / `POLICY_BLOCKED`이며 요청 문장을 반환하지 않음 |
+| 2 | `toolCallRequest`: 모델이 선택한 `searchWeb`의 인자(예: `{"query":"Spring AI tool calling"}`) | `RESEARCH`에 허용된 도구이고 검색어가 비어 있지 않으며 1,000자 이하면 허용 | 검색을 실행하지 않고 모델에는 `BLOCKED` 도구 응답을 전달. 실행 기록은 `BLOCKED` |
+| 3 | `toolCallResult`: 검색 실행 후 `result`, `sources`, `observations`를 묶은 내용. 도구 실행 오류도 `result.status: "ERROR"`로 이 검사를 거침 | `result.status`가 `OK` 또는 `ERROR`이고 출처·관찰 목록이 배열이며 아래 키·토큰 형태가 없으면 허용 | 결과 원문은 모델에 전달하지 않고 `BLOCKED`만 전달. 해당 출처와 관찰도 실행 상태에 추가하지 않음 |
+| 4 | `agentResponse`: `ResearchResponse` 전체. 보고서 본문(`reportMarkdown`), 실제 조회한 출처(`sources`), 보고서에 적혔지만 이번 실행에서 원문을 조회한 기록은 없는 URL(`unverifiedCitations`) 등이 포함됨. 시간 초과 등의 부분 보고서도 검사 | 비어 있지 않은 `reportMarkdown`이 200,000자 이하이고 아래 키·토큰 형태가 없으면 허용 | 보고서 원문 대신 `FAILED` / `POLICY_BLOCKED` 응답을 저장·반환 |
+
+**키·토큰 형태 검사를 하는 이유:** 질문이나 외부 웹페이지의 내용에 API 키가 섞여 들어오면 모델 입력에 전달되거나, 도구 호출에 실려 외부로 나가거나, 최종 보고서에 노출될 수 있습니다. 이를 막으려고 OPA가 각 단계에서 OpenAI 키(`sk-...`), GitHub 토큰(`ghp_...`, `github_pat_...` 등), AWS 액세스 키 ID(`AKIA...`), `Bearer ...` 인증 헤더처럼 생긴 긴 문자열을 찾고 해당 단계를 거부합니다. `policy/tool_authz.rego`의 정규식에 맞는 형태만 찾으므로 모든 종류의 비밀값을 판별하는 기능은 아닙니다.
+
+**원문 조회 기록이 없는 URL (`unverifiedCitations`):** 예를 들어 모델이 보고서에 `https://example.com/article`을 근거로 적었지만 이번 실행에서 `readWebPage`로 그 페이지를 열지 않았다면, 앱은 그 URL을 별도 목록에 넣고 보고서에도 직접 확인하라고 표시합니다. 이는 **페이지를 실제로 읽었는지** 구분하는 기록입니다. URL이 조회 목록에 있어도 보고서의 주장 자체가 사실인지 자동으로 검증하는 것은 아닙니다.
+
+입찰 분석에서는 `Agent.BID`와 분석 대상 공고 번호(`noticeId`)를 앱이 지정합니다. 예를 들어 `noticeId`가 `102`인데 모델이 `getBidNotice`에 `{"bcIdx":"103"}`을 넣으면 `toolCallRequest`에서 거부되어 103번 공고를 조회하지 않습니다. 같은 범위 검사는 `searchBidDocument`와 `readBidDocument`에도 적용됩니다. 도구 호출 예산이 이미 소진된 경우에는 정책 호출 전에 예산 응답을 반환하므로 해당 도구의 훅은 실행하지 않습니다.
+
+- `policy/tool_authz.rego`는 인자, 허용된 도구, 요청·보고서 길이, 위에 열거한 키·토큰 형태를 검사합니다. 입찰 도구는 애플리케이션이 분석 요청에 지정한 공고만 조회합니다. `readWebPage`는 정책 허용 후에도 기존 URL 안전성 검사를 수행합니다.
 - 평가 장애 시 차단합니다. 로그에서 실행 ID, 훅, 도구 호출 ID, 정책 판단 및 버전을 확인할 수 있습니다.
 - 훅 이벤트는 이 PoC의 OPA 입력 형식을 사용합니다. ACS Core의 표준 JSON-RPC 통신, 핸드셰이크, 서명과 세션 감사 체인은 적용 범위 밖입니다.
 
 애플리케이션을 실행할 때 이 브랜치의 Rego 정책으로 OPA 1.x를 먼저 시작합니다. 정책 판단 엔드포인트는 Spring에서 `http://127.0.0.1:8181`을 기본으로 사용합니다.
-
-```sh
-opa run --server --addr 127.0.0.1:8181 policy/tool_authz.rego
-```
 
 `RESEARCH_TOOL_POLICY_BASE_URL`로 주소를, `RESEARCH_TOOL_POLICY_TIMEOUT_MS`로 타임아웃을 바꿀 수 있습니다. 기본 타임아웃은 2초입니다. 정책 서버는 에이전트에서 접근하는 내부 주소에 바인딩합니다.
 
