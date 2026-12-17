@@ -1,0 +1,538 @@
+{
+  "research-direct": {
+    "prompt": 162,
+    "completion": 2780,
+    "total": 2942,
+    "reasoning": 731,
+    "durationMs": 85047,
+    "finishReason": "stop",
+    "answerChars": 3000
+  },
+  "bid-model-only": {
+    "prompt": 373,
+    "completion": 1117,
+    "total": 1490,
+    "reasoning": 268,
+    "durationMs": 32529,
+    "finishReason": "stop",
+    "answerChars": 1033
+  },
+  "research-agent": {
+    "status": "COMPLETED",
+    "stopReason": "FINISHED",
+    "metrics": {
+      "durationMs": 265829,
+      "modelCalls": 7,
+      "toolCalls": 12,
+      "rejectedToolCalls": 0,
+      "promptTokens": 64086,
+      "completionTokens": 10828,
+      "totalTokens": 74914
+    },
+    "sources": 7,
+    "unverifiedCitations": [
+      "https://docs.langchain4j.dev/",
+      "https://github.com/langchain4j/langchain4j"
+    ],
+    "toolCalls": [
+      {
+        "tool": "searchWeb",
+        "input": "Spring AI 공식 문서 tools calling MCP 2026",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "LangChain4j documentation Java agents tools MCP",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/api/mcp/mcp-overview.html",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.langchain4j.dev/tutorials/ai-agents-in-java",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "Spring AI reference tool-calling calling tools chat model",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "LangChain4j MCP module Java docs",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.langchain4j.dev/tutorials/mcp",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/2.0-SNAPSHOT/api/mcp/mcp-overview.html",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/2.1-SNAPSHOT/tools/index.html",
+        "outcome": "SUCCESS",
+        "message": "5315자"
+      },
+      {
+        "tool": "readGitHubFile",
+        "input": "langchain4j/langchain4j:README.md",
+        "outcome": "SUCCESS",
+        "message": "11934자"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/getting-started/mcp.html",
+        "outcome": "ERROR",
+        "message": "웹 문서 조회 실패: HTTP 404"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.langchain4j.dev/when-to-use-what",
+        "outcome": "SUCCESS",
+        "message": "5994자"
+      }
+    ],
+    "httpMs": 265954
+  },
+  "modelCalls": [
+    {
+      "call": "0001-direct-bid-self-scan",
+      "category": "direct",
+      "bidId": "all",
+      "status": 200,
+      "durationMs": 189197,
+      "messages": 2,
+      "prompt": 62345,
+      "completion": 7267,
+      "total": 69612,
+      "reasoning": 5665,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0002-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 2069,
+      "messages": 2,
+      "prompt": 4210,
+      "completion": 47,
+      "total": 4257,
+      "reasoning": 10,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0003-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 3999,
+      "messages": 4,
+      "prompt": 6838,
+      "completion": 156,
+      "total": 6994,
+      "reasoning": 72,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0004-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 7055,
+      "messages": 6,
+      "prompt": 11085,
+      "completion": 222,
+      "total": 11307,
+      "reasoning": 131,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0005-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 5448,
+      "messages": 8,
+      "prompt": 11248,
+      "completion": 128,
+      "total": 11376,
+      "reasoning": 75,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0006-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 7892,
+      "messages": 10,
+      "prompt": 11248,
+      "completion": 221,
+      "total": 11469,
+      "reasoning": 168,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0007-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 5679,
+      "messages": 12,
+      "prompt": 12082,
+      "completion": 159,
+      "total": 12241,
+      "reasoning": 76,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0008-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 5275,
+      "messages": 14,
+      "prompt": 16400,
+      "completion": 162,
+      "total": 16562,
+      "reasoning": 70,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0009-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 6485,
+      "messages": 16,
+      "prompt": 14146,
+      "completion": 197,
+      "total": 14343,
+      "reasoning": 67,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0010-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 10630,
+      "messages": 19,
+      "prompt": 18683,
+      "completion": 273,
+      "total": 18956,
+      "reasoning": 181,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0011-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 10121,
+      "messages": 21,
+      "prompt": 13324,
+      "completion": 390,
+      "total": 13714,
+      "reasoning": 306,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0012-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 5400,
+      "messages": 23,
+      "prompt": 16598,
+      "completion": 179,
+      "total": 16777,
+      "reasoning": 85,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0013-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 169589,
+      "messages": 25,
+      "prompt": 18333,
+      "completion": 6913,
+      "total": 25246,
+      "reasoning": 2563,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0014-agent-bid-pipeline",
+      "category": "fit",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 43374,
+      "messages": 2,
+      "prompt": 9595,
+      "completion": 1851,
+      "total": 11446,
+      "reasoning": 1446,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0015-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 1046,
+      "messages": 2,
+      "prompt": 4210,
+      "completion": 64,
+      "total": 4274,
+      "reasoning": 27,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0016-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 3082,
+      "messages": 4,
+      "prompt": 6830,
+      "completion": 102,
+      "total": 6932,
+      "reasoning": 23,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0017-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 4133,
+      "messages": 6,
+      "prompt": 11659,
+      "completion": 109,
+      "total": 11768,
+      "reasoning": 56,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0018-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 5276,
+      "messages": 8,
+      "prompt": 10460,
+      "completion": 117,
+      "total": 10577,
+      "reasoning": 36,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0019-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 3467,
+      "messages": 10,
+      "prompt": 14838,
+      "completion": 92,
+      "total": 14930,
+      "reasoning": 39,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0020-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 5284,
+      "messages": 12,
+      "prompt": 15481,
+      "completion": 72,
+      "total": 15553,
+      "reasoning": 19,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0021-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 6409,
+      "messages": 14,
+      "prompt": 15414,
+      "completion": 137,
+      "total": 15551,
+      "reasoning": 84,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0022-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 6480,
+      "messages": 16,
+      "prompt": 16098,
+      "completion": 137,
+      "total": 16235,
+      "reasoning": 68,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0023-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 7640,
+      "messages": 18,
+      "prompt": 15978,
+      "completion": 200,
+      "total": 16178,
+      "reasoning": 127,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0024-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 11677,
+      "messages": 20,
+      "prompt": 17473,
+      "completion": 343,
+      "total": 17816,
+      "reasoning": 276,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0025-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 6127,
+      "messages": 22,
+      "prompt": 17580,
+      "completion": 143,
+      "total": 17723,
+      "reasoning": 71,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0026-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 5580,
+      "messages": 24,
+      "prompt": 17103,
+      "completion": 134,
+      "total": 17237,
+      "reasoning": 64,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0027-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 291348,
+      "messages": 26,
+      "prompt": 19073,
+      "completion": 12288,
+      "total": 31361,
+      "reasoning": 7380,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0028-agent-bid-pipeline",
+      "category": "fit",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 41272,
+      "messages": 2,
+      "prompt": 10141,
+      "completion": 1572,
+      "total": 11713,
+      "reasoning": 1206,
+      "finishReason": "stop"
+    }
+  ],
+  "groups": {
+    "direct-all": {
+      "calls": 1,
+      "prompt": 62345,
+      "completion": 7267,
+      "reasoning": 5665,
+      "total": 69612,
+      "durationMs": 189197,
+      "maxPrompt": 62345
+    },
+    "analysis-30270": {
+      "calls": 12,
+      "prompt": 154195,
+      "completion": 9047,
+      "reasoning": 3804,
+      "total": 163242,
+      "durationMs": 239642,
+      "maxPrompt": 18683
+    },
+    "fit-30270": {
+      "calls": 1,
+      "prompt": 9595,
+      "completion": 1851,
+      "reasoning": 1446,
+      "total": 11446,
+      "durationMs": 43374,
+      "maxPrompt": 9595
+    },
+    "analysis-30266": {
+      "calls": 13,
+      "prompt": 182197,
+      "completion": 13938,
+      "reasoning": 8270,
+      "total": 196135,
+      "durationMs": 357549,
+      "maxPrompt": 19073
+    },
+    "fit-30266": {
+      "calls": 1,
+      "prompt": 10141,
+      "completion": 1572,
+      "reasoning": 1206,
+      "total": 11713,
+      "durationMs": 41272,
+      "maxPrompt": 10141
+    }
+  },
+  "bid-direct-timing": {
+    "scanMs": 16783,
+    "documentPrepMs": 2061,
+    "modelMs": 189213,
+    "totalMs": 208057
+  },
+  "bid-agent-wall": {
+    "durationMs": 701415
+  },
+  "bid-agent-scan-time": {
+    "durationMs": 15467
+  }
+}

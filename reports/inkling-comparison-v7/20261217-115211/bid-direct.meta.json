@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:8999/v1/chat/completions",
+  "method": "POST",
+  "startedAtUtc": "2026-12-17T02:59:04.093956+00:00",
+  "finishedAtUtc": "2026-12-17T03:01:39.041833+00:00",
+  "durationMs": 154948,
+  "statusCode": 200,
+  "requestBytes": 181770,
+  "responseBytes": 17341
+}

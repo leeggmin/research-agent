@@ -52,8 +52,11 @@ def main():
         except json.JSONDecodeError:
             response = {}
         u = usage_of(response)
+        matched = re.fullmatch(r"direct-matched-(\d+)-(analysis|fit)", meta["label"])
         if meta["label"] == "direct-bid-self-scan":
             category, bid = "direct", "all"
+        elif matched:  # v9: 에이전트와 같은 입력으로 도구 없이 부른 직접 경로
+            category, bid = "direct-" + matched.group(2), matched.group(1)
         else:
             category = "analysis" if request.get("tools") else "fit"
             ids = re.findall(r"bcIdx=(\d{1,10})", json.dumps(request, ensure_ascii=False))

@@ -1,0 +1,10 @@
+{
+  "label": "direct-bid-self-scan",
+  "startedAtUtc": "2026-12-17T06:55:45.645080+00:00",
+  "requestBytes": 181770,
+  "path": "/v1/chat/completions",
+  "finishedAtUtc": "2026-12-17T06:59:41.180313+00:00",
+  "durationMs": 235535,
+  "statusCode": 200,
+  "responseBytes": 20025
+}

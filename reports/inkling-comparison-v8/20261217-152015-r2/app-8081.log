@@ -1,0 +1,32 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-17T15:36:15.590+09:00  INFO 22176 --- [research-agent] [           main] c.e.research.ResearchAgentApplication    : Starting ResearchAgentApplication v0.0.1-SNAPSHOT using Java 21.0.5 with PID 22176 (C:\Users\User\AppData\Local\Temp\claude\s\383495542219\scratchpad\research-agent-v8.jar started by User in C:\Users\User\work\2026\research-agent)
+2026-12-17T15:36:15.594+09:00  INFO 22176 --- [research-agent] [           main] c.e.research.ResearchAgentApplication    : The following 1 profile is active: "local-llm"
+2026-12-17T15:36:17.394+09:00  INFO 22176 --- [research-agent] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8081 (http)
+2026-12-17T15:36:17.415+09:00  INFO 22176 --- [research-agent] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-17T15:36:17.416+09:00  INFO 22176 --- [research-agent] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-17T15:36:17.486+09:00  INFO 22176 --- [research-agent] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1831 ms
+2026-12-17T15:36:19.429+09:00  INFO 22176 --- [research-agent] [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page: class path resource [static/index.html]
+2026-12-17T15:36:20.165+09:00  INFO 22176 --- [research-agent] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 3 endpoints beneath base path '/actuator'
+2026-12-17T15:36:20.265+09:00  INFO 22176 --- [research-agent] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8081 (http) with context path '/'
+2026-12-17T15:36:20.316+09:00  INFO 22176 --- [research-agent] [           main] c.e.research.ResearchAgentApplication    : Started ResearchAgentApplication in 5.32 seconds (process running for 6.044)
+2026-12-17T15:36:20.447+09:00  INFO 22176 --- [research-agent] [omcat-handler-0] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-17T15:36:20.448+09:00  INFO 22176 --- [research-agent] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-17T15:36:20.449+09:00  INFO 22176 --- [research-agent] [omcat-handler-0] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-17T15:39:27.491+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.e.r.bid.BidRecommendationService       : 추천 후보 2건, 이번 실행에서 분석·판단 2건
+2026-12-17T15:39:27.496+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.example.research.agent.ResearchAgent   : [research-bc6b327f-1c98] 조사 시작 (maxToolCalls=3, timeout=PT20M)
+2026-12-17T15:39:27.900+09:00  INFO 22176 --- [research-agent] [    virtual-119] c.e.research.bid.BidEvidenceCollector    : [research-bc6b327f-1c98] 근거 수집 bcIdx=30270 문서 3개, 44686자
+2026-12-17T15:45:58.506+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.example.research.agent.ResearchAgent   : [research-bc6b327f-1c98] 조사 종료 status=COMPLETED stopReason=FINISHED durationMs=391009 modelCalls=1 toolCalls=0 rejected=0 tokens=51090
+2026-12-17T15:45:58.512+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.e.research.bid.BidAnalysisService      : 입찰공고 분석 보고서 저장: reports\compare-bids-v8-r2\30270.md (COMPLETED)
+2026-12-17T15:46:46.818+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.example.research.agent.ResearchAgent   : [research-c1488fed-9e11] 조사 시작 (maxToolCalls=3, timeout=PT20M)
+2026-12-17T15:46:47.271+09:00  INFO 22176 --- [research-agent] [    virtual-982] c.e.research.bid.BidEvidenceCollector    : [research-c1488fed-9e11] 근거 수집 bcIdx=30266 문서 3개, 42880자
+2026-12-17T15:54:30.588+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.example.research.agent.ResearchAgent   : [research-c1488fed-9e11] 조사 종료 status=COMPLETED stopReason=FINISHED durationMs=463769 modelCalls=1 toolCalls=0 rejected=0 tokens=48025
+2026-12-17T15:54:30.593+09:00  INFO 22176 --- [research-agent] [     virtual-78] c.e.research.bid.BidAnalysisService      : 입찰공고 분석 보고서 저장: reports\compare-bids-v8-r2\30266.md (COMPLETED)

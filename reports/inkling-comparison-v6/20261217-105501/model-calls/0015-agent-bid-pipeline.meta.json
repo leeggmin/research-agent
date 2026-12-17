@@ -1,0 +1,10 @@
+{
+  "label": "agent-bid-pipeline",
+  "startedAtUtc": "2026-12-17T02:12:21.685634+00:00",
+  "requestBytes": 90814,
+  "path": "/v1/chat/completions",
+  "finishedAtUtc": "2026-12-17T02:12:54.068445+00:00",
+  "durationMs": 32383,
+  "statusCode": 200,
+  "responseBytes": 4778
+}

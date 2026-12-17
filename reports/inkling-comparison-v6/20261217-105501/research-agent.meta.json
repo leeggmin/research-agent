@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:8080/api/research",
+  "method": "POST",
+  "startedAtUtc": "2026-12-17T01:57:42.076048+00:00",
+  "finishedAtUtc": "2026-12-17T02:00:53.761500+00:00",
+  "durationMs": 191685,
+  "statusCode": 200,
+  "requestBytes": 320,
+  "responseBytes": 17327
+}

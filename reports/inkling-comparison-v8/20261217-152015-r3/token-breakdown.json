@@ -1,0 +1,141 @@
+{
+  "modelCalls": [
+    {
+      "call": "0001-direct-bid-self-scan",
+      "category": "direct",
+      "bidId": "all",
+      "status": 200,
+      "durationMs": 235535,
+      "messages": 2,
+      "prompt": 62345,
+      "completion": 6232,
+      "total": 68577,
+      "reasoning": 4291,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0002-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 418412,
+      "messages": 2,
+      "prompt": 37735,
+      "completion": 16223,
+      "total": 53958,
+      "reasoning": 10308,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0003-agent-bid-pipeline",
+      "category": "fit",
+      "bidId": "30270",
+      "status": 200,
+      "durationMs": 30845,
+      "messages": 2,
+      "prompt": 10857,
+      "completion": 1205,
+      "total": 12062,
+      "reasoning": 823,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0004-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 50315,
+      "messages": 2,
+      "prompt": 36392,
+      "completion": 1528,
+      "total": 37920,
+      "reasoning": 1476,
+      "finishReason": "tool_calls"
+    },
+    {
+      "call": "0005-agent-bid-pipeline",
+      "category": "analysis",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 296513,
+      "messages": 4,
+      "prompt": 42797,
+      "completion": 11124,
+      "total": 53921,
+      "reasoning": 5437,
+      "finishReason": "stop"
+    },
+    {
+      "call": "0006-agent-bid-pipeline",
+      "category": "fit",
+      "bidId": "30266",
+      "status": 200,
+      "durationMs": 51052,
+      "messages": 2,
+      "prompt": 10640,
+      "completion": 2257,
+      "total": 12897,
+      "reasoning": 1912,
+      "finishReason": "stop"
+    }
+  ],
+  "groups": {
+    "direct-all": {
+      "calls": 1,
+      "prompt": 62345,
+      "completion": 6232,
+      "reasoning": 4291,
+      "total": 68577,
+      "durationMs": 235535,
+      "maxPrompt": 62345
+    },
+    "analysis-30270": {
+      "calls": 1,
+      "prompt": 37735,
+      "completion": 16223,
+      "reasoning": 10308,
+      "total": 53958,
+      "durationMs": 418412,
+      "maxPrompt": 37735
+    },
+    "fit-30270": {
+      "calls": 1,
+      "prompt": 10857,
+      "completion": 1205,
+      "reasoning": 823,
+      "total": 12062,
+      "durationMs": 30845,
+      "maxPrompt": 10857
+    },
+    "analysis-30266": {
+      "calls": 2,
+      "prompt": 79189,
+      "completion": 12652,
+      "reasoning": 6913,
+      "total": 91841,
+      "durationMs": 346828,
+      "maxPrompt": 42797
+    },
+    "fit-30266": {
+      "calls": 1,
+      "prompt": 10640,
+      "completion": 2257,
+      "reasoning": 1912,
+      "total": 12897,
+      "durationMs": 51052,
+      "maxPrompt": 10640
+    }
+  },
+  "bid-direct-timing": {
+    "scanMs": 16173,
+    "documentPrepMs": 1774,
+    "modelMs": 235568,
+    "totalMs": 253515
+  },
+  "bid-agent-wall": {
+    "durationMs": 864624
+  },
+  "bid-agent-scan-time": {
+    "durationMs": 14385
+  }
+}
