@@ -23,7 +23,7 @@
 
 ## 측정 방법
 
-- **직접 경로 (direct-matched):** [compare_inkling_v9.py](../../scripts/compare_inkling_v9.py)가 모델 서버를 바로 호출한다.
+- **직접 경로 (direct-matched):** [compare_inkling_v9.py](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/compare_inkling_v9.py)가 모델 서버를 바로 호출한다.
   - 분석 호출의 사용자 메시지는 v8 r1에서 에이전트가 보낸 메시지와 같다(같은 근거 44k자, 같은 요청).
   - 시스템 프롬프트도 같고, "도구 사용" 절만 "도구는 사용할 수 없습니다…" 한 문장으로 바꿨다. 도구는 보내지 않는다.
   - 응답은 에이전트와 같은 방식(`BidReport` 렌더링의 Python 이식본)으로 보고서를 만든다.
@@ -153,6 +153,8 @@
 4. **추론량 편차:** 시간 편차의 대부분이 추론량(3.5k~15.6k 토큰)에서 나온다. 모델 서버의 추론량 조절 옵션을 확인할 가치가 있다(v8 후보 4 유지).
 
 ## 재현
+
+> 아래 명령의 측정 스크립트는 v10 준비 때 지웠다. 되살리는 방법은 [비교 실험 스크립트 기록](../../docs/inkling_comparison_scripts.md)에 있다.
 
 ```powershell
 .\gradlew.bat bootJar

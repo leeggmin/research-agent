@@ -22,7 +22,7 @@ v7에서 시간이 가장 오래 걸린 원인은 최종 보고서 호출이었�
 
 ## 측정 방법
 
-[run_inkling_bids_repeat.py](../../scripts/run_inkling_bids_repeat.py)로 회차마다 다음을 반복했다.
+[run_inkling_bids_repeat.py](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/run_inkling_bids_repeat.py)로 회차마다 다음을 반복했다.
 
 - 캡처 프록시(8999)와 8081 앱을 새로 띄운다. 입찰 출력 폴더는 빈 `reports/compare-bids-v8-r<n>`이다.
 - `compare_inkling_v4.py bids-direct bids-agent`를 실행한다.
@@ -30,7 +30,7 @@ v7에서 시간이 가장 오래 걸린 원인은 최종 보고서 호출이었�
 후보 공고는 세 회차 모두 v6·v7과 같은 **30270, 30266**이다. 기술 조사 경로는 이번 변경과 무관해 측정하지 않았다.
 
 - 회차별 원본: [r1](20261217-152015-r1/payload-index.md) · [r2](20261217-152015-r2/payload-index.md) · [r3](20261217-152015-r3/payload-index.md)
-- 집계: [aggregate_inkling_repeats.py](../../scripts/aggregate_inkling_repeats.py)
+- 집계: [aggregate_inkling_repeats.py](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/aggregate_inkling_repeats.py)
 
 ## 성능 결과
 
@@ -133,6 +133,8 @@ v7→v8 비교는 같은 에이전트 과제이므로 유효하다. 다만 v7은
 4. **추론량:** 공고당 추론이 2.5k~10.3k 토큰으로 편차가 크다. 모델 서버가 추론량 조절 옵션을 지원하는지 확인할 가치가 있다.
 
 ## 재현
+
+> 아래 명령의 측정 스크립트는 v10 준비 때 지웠다. 되살리는 방법은 [비교 실험 스크립트 기록](../../docs/inkling_comparison_scripts.md)에 있다.
 
 ```powershell
 .\gradlew.bat bootJar

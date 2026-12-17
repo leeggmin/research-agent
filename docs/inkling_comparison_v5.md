@@ -20,7 +20,7 @@ v4에서 30270을 재시도하여 **두 공고를 모두 성공시킨 실행만*
 
 ## 동일한 측정 조건과 변경된 조건
 
-- [v4 측정 스크립트](../scripts/compare_inkling_v4.py)와 [집계 스크립트](../scripts/summarize_inkling_v4.py)를 그대로 사용했다. 실행 순서는 `research`, `bids-direct`, `bids-agent`, `model-only`였다. 모델 호출은 순차 실행했다.
+- [v4 측정 스크립트](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/compare_inkling_v4.py)와 [집계 스크립트](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/summarize_inkling_v4.py)를 그대로 사용했다. 실행 순서는 `research`, `bids-direct`, `bids-agent`, `model-only`였다. 모델 호출은 순차 실행했다.
 - 기술 조사 에이전트는 기존 `localhost:8080`을 사용했다. **웹 검색 도구가 적용된 서버는 8080뿐**이다. 입찰 추천 에이전트는 별도 `localhost:8081`에서 실행했고, 모델 호출은 포트 8999의 캡처 프록시를 거쳐 기록했다. 8081의 입찰 출력은 `reports/compare-bids-v5`로 분리했다.
 - 질문의 기준일은 스크립트가 실행일을 넣으므로 v4의 2026-12-16에서 v5의 2026-12-17로 바뀌었다. NIA 후보는 두 실행 모두 30270, 30266으로 같았다. 모델 응답과 외부 검색 결과에는 실행 시점에 따른 변동이 있을 수 있다.
 - 토큰은 모델 서버의 `usage`에 보고된 입력과 출력의 합계다. 에이전트 토큰은 각 모델 호출을 합산했다. 입찰 후보 수집 시간과 모델 호출 시간도 함께 계산했다.
@@ -43,6 +43,8 @@ v5 에이전트의 공고별 토큰은 30270 분석 163,242개 + 적합도 11,44
 도구 없는 모델 단독 경로는 NIA 게시판이나 첨부 문서를 확인할 수 없다고 밝히고 공고를 지어내지 않았다. [모델 단독 응답](../reports/inkling-comparison-v5/20261217-090859/bid-model-only.answer.md)
 
 ## 재현 및 원본
+
+> 아래 명령의 측정 스크립트는 v10 준비 때 지웠다. 되살리는 방법은 [비교 실험 스크립트 기록](inkling_comparison_scripts.md)에 있다.
 
 ```powershell
 python scripts/inkling_capture_proxy.py --out reports/inkling-comparison-v5/20261217-090859/model-calls --port 8999

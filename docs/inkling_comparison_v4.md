@@ -61,7 +61,7 @@ v3의 같은 질문에서 에이전트는 600초 제한에 걸려 최종 비교�
 
 **달성 조건:** 현재 키워드 설정으로 최근 30일 안에 등록된 마감 전 공고를 **스스로** 찾고, 찾은 공고마다 적합도(1~5), 추천 이유, 3문장 요약(사업 내용 / 규모·기간 / 참가자격)을 만드는 것이다. 후보 수는 미리 정하지 않았다.
 
-**직접 경로**([compare_inkling_v4.py](../scripts/compare_inkling_v4.py) `bids-direct`):
+**직접 경로**([compare_inkling_v4.py](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/compare_inkling_v4.py) `bids-direct`):
 
 1. [nia_scan.py](../scripts/nia_scan.py)가 NIA 게시판 목록과 상세 페이지를 읽는다. 앱의 [BidMatcher.java](../src/main/java/com/example/research/bid/BidMatcher.java)와 같은 규칙을 Python으로 옮겨 후보를 정한다. 공고 제목과 입찰개요(최대 3,000자)에서 키워드를 찾고, 마감일을 확인한다. 모델은 쓰지 않는다.
 2. 후보마다 HWPX 첨부 파일을 내려받아 텍스트를 추출한다. 앱의 [HwpxTextExtractor.java](../src/main/java/com/example/research/bid/HwpxTextExtractor.java)와 같은 방식이다. 30270 제안요청서는 Python 116,969자, 앱 116,971자로 거의 같았다.
@@ -104,7 +104,7 @@ v3의 같은 질문에서 에이전트는 600초 제한에 걸려 최종 비교�
 
 ### 30270 재시험: 클라이언트 제한 600초
 
-사용자가 `application-local-llm.yml`의 `spring.ai.openai.timeout`을 300초에서 600초로 늘린 뒤, **실패한 30270만** 다시 실행했다. 8081을 새 설정으로 다시 띄웠고, 출력 폴더(`reports/compare-bids-v4`)와 캡처 프록시는 그대로 썼다. 추천 실행을 다시 걸면 앱은 다시 스캔한다. 그다음 `READY`인 30266(같은 키워드)은 건너뛰고 `FAILED`인 30270만 분석하고 평가한다. 스크립트는 [compare_inkling_v4.py](../scripts/compare_inkling_v4.py)의 `bids-agent-resume`이다.
+사용자가 `application-local-llm.yml`의 `spring.ai.openai.timeout`을 300초에서 600초로 늘린 뒤, **실패한 30270만** 다시 실행했다. 8081을 새 설정으로 다시 띄웠고, 출력 폴더(`reports/compare-bids-v4`)와 캡처 프록시는 그대로 썼다. 추천 실행을 다시 걸면 앱은 다시 스캔한다. 그다음 `READY`인 30266(같은 키워드)은 건너뛰고 `FAILED`인 30270만 분석하고 평가한다. 스크립트는 [compare_inkling_v4.py](https://github.com/leeggmin/research-agent/blob/01746d7/scripts/compare_inkling_v4.py)의 `bids-agent-resume`이다.
 
 | 단계 | 모델 호출 | 입력 / 출력 / 총 토큰 | 시간 | 결과 |
 | --- | ---: | ---: | ---: | --- |
@@ -150,6 +150,8 @@ v3와 같은 구조다. 30266 분석의 모델 입력은 첫 호출 3,685토큰�
 | 4 | 기술 조사의 인용 검증에서 GitHub URL을 정규화한다(`blob/main` = `blob/HEAD`). 핵심 공식 문서(예: Spring AI 도구 호출)를 먼저 읽도록 예산을 쓴다 | 실제로 읽은 3개 문서가 미조회로 잘못 표시됐고, Spring AI 핵심 문서는 읽지 않았다 |
 
 ## 재현 방법과 원본 파일
+
+> 아래 명령의 측정 스크립트는 v10 준비 때 지웠다. 되살리는 방법은 [비교 실험 스크립트 기록](inkling_comparison_scripts.md)에 있다.
 
 ```
 python scripts/inkling_capture_proxy.py --out <run>/model-calls --port 8999

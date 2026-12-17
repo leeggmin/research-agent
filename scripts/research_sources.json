@@ -1,0 +1,12 @@
+{
+  "_설명": "v10 기술조사 직접 호출(docs)에 붙이는 공식 문서. 비교 질문의 네 관점(도구 호출, MCP, Spring 통합, 운영)마다 두 프레임워크의 공식 문서를 고정해 두었다. Spring AI는 Spring 프로젝트 자체라 'Spring 통합' 문서를 따로 두지 않았다. LangChain4j agents 페이지(약 33만 자)는 네 관점 밖이고 너무 길어 뺐다.",
+  "sources": [
+    {"aspect": "도구 호출", "framework": "Spring AI", "url": "https://docs.spring.io/spring-ai/reference/api/tools.html"},
+    {"aspect": "도구 호출", "framework": "LangChain4j", "url": "https://docs.langchain4j.dev/tutorials/tools"},
+    {"aspect": "MCP", "framework": "Spring AI", "url": "https://docs.spring.io/spring-ai/reference/api/mcp/mcp-overview.html"},
+    {"aspect": "MCP", "framework": "LangChain4j", "url": "https://docs.langchain4j.dev/tutorials/mcp"},
+    {"aspect": "Spring 통합", "framework": "LangChain4j", "url": "https://docs.langchain4j.dev/tutorials/spring-boot-integration"},
+    {"aspect": "운영", "framework": "Spring AI", "url": "https://docs.spring.io/spring-ai/reference/observability/index.html"},
+    {"aspect": "운영", "framework": "LangChain4j", "url": "https://docs.langchain4j.dev/tutorials/observability"}
+  ]
+}

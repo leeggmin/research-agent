@@ -85,7 +85,7 @@ class CaptureHandler(BaseHTTPRequestHandler):
                     "Content-Type": self.headers.get("Content-Type", "application/json"),
                     "Authorization": self.headers.get("Authorization", ""),
                 },
-                timeout=1500,
+                timeout=3600,  # v10 직접 호출(재시도 없음, 3,600초)이 프록시에서 끊기지 않게
             )
             response_body = upstream.content
             status = upstream.status_code

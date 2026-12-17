@@ -33,18 +33,30 @@ def check(report, evidence):
     return total, missing
 
 
+REPORT = re.compile(r"bid-(\d+)-(.+)\.report\.md")
+EVIDENCE_NAMES = ("bid-{}-evidence.json", "bid-{}-direct-evidence.json")  # v10, v4~v9
+
+
+def find_evidence(bid, folders):
+    for folder in folders:
+        for name in EVIDENCE_NAMES:
+            path = folder / name.format(bid)
+            if path.exists():
+                return path
+    return None
+
+
 # 사용: python check_bid_report_numbers.py <회차들의 상위 폴더> [원문 추출본 폴더]
-# 원문 추출본(bid-<공고>-direct-evidence.json)은 회차 폴더에서 먼저 찾고, 없으면 두 번째 인자 폴더에서 찾는다.
-fallback = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+# 회차 폴더의 bid-<공고>-<경로>.report.md를 모두 검사한다. 원문 추출본은 회차 폴더, 두 번째 인자 폴더 순서로 찾는다.
+fallback = [Path(sys.argv[2])] if len(sys.argv) > 2 else []
 for run in sorted(Path(sys.argv[1]).glob("*")):
     if not run.is_dir():
         continue
-    for bid in ("30270", "30266"):
-        evidence = run / f"bid-{bid}-direct-evidence.json"
-        if not evidence.exists() and fallback is not None:
-            evidence = fallback / f"bid-{bid}-direct-evidence.json"
-        for kind in ("agent", "direct-matched"):
-            report = run / f"bid-{bid}-{kind}.report.md"
-            if report.exists() and evidence.exists():
-                total, missing = check(report, evidence)
-                print(f"{run.name} {bid} {kind}: 값 {total}개 중 원문에 없음 {len(missing)}개 {missing}")
+    for report in sorted(run.glob("bid-*-*.report.md")):
+        bid, kind = REPORT.fullmatch(report.name).groups()
+        evidence = find_evidence(bid, [run, *fallback])
+        if evidence is None:
+            print(f"{run.name} {bid} {kind}: 원문 추출본 없음")
+            continue
+        total, missing = check(report, evidence)
+        print(f"{run.name} {bid} {kind}: 값 {total}개 중 원문에 없음 {len(missing)}개 {missing}")
