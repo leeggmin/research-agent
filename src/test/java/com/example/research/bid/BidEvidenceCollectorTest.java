@@ -34,6 +34,7 @@ class BidEvidenceCollectorTest {
             ○ | 소프트웨어사업자(컴퓨터관련서비스사업, 업종코드 1468) 업종을 등록한 업체
             ○ | 중소기업기본법 제2조에 따른 중소기업
             """ + "기타 안내\n".repeat(400);
+    /** 서명만 있고 내용이 깨진 구형 HWP: 읽을 수 없는 첨부로 표시돼야 한다. */
     private static final byte[] LEGACY_HWP = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A,
             (byte) 0xE1 };
 
@@ -60,7 +61,7 @@ class BidEvidenceCollectorTest {
         String evidence = collector.collect("30270", state);
 
         assertThat(evidence)
-                .contains("docId=1 · 공고서 · 공고서(국가SW)_플랫폼.hwpx · 읽을 수 없음: ", "구형 HWP")
+                .contains("docId=1 · 공고서 · 공고서(국가SW)_플랫폼.hwpx · 읽을 수 없음: ", "HWP 문서를 열 수 없습니다")
                 .contains("## 공고 본문 (docId=body", "업종코드 1468", "중소기업기본법")
                 .contains("### 요구사항 목록 (고유번호 명칭, 2개)\nSFR-001 회원 관리\nSFR-002 교육 운영")
                 .contains("### 1. 사업개요 @0", "AI 플랫폼 운영", "### 2. 평가방법 @", "기술 90%, 가격 10%")

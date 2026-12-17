@@ -60,15 +60,24 @@ public class BidDocumentService {
                         + ". getBidNotice가 반환한 documents의 docId를 사용하세요."));
         if (!isSupported(attachment.name())) {
             throw new ExternalApiException("지원하지 않는 첨부 형식입니다: " + attachment.name()
-                    + " (HWPX만 읽을 수 있음). 공고 본문이나 다른 문서를 사용하세요.");
+                    + " (HWP·HWPX만 읽을 수 있음). 공고 본문이나 다른 문서를 사용하세요.");
         }
         return cached("doc:" + detail.bcIdx() + ":" + doc, () -> new BidDocument(detail.bcIdx(), doc, attachment.name(),
-                attachment.url(),
-                HwpxTextExtractor.extract(client.download(detail.bcIdx(), doc), properties.maxDocumentChars())));
+                attachment.url(), extractText(client.download(detail.bcIdx(), doc), properties.maxDocumentChars())));
     }
 
     public static boolean isSupported(String fileName) {
-        return fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".hwpx");
+        if (fileName == null) {
+            return false;
+        }
+        String name = fileName.toLowerCase(Locale.ROOT);
+        return name.endsWith(".hwpx") || name.endsWith(".hwp");
+    }
+
+    /** 확장자가 아니라 파일 내용으로 형식을 고른다. 확장자가 .hwpx인 구형 HWP도 있다. */
+    static String extractText(byte[] data, int maxChars) {
+        return HwpTextExtractor.isOle(data) ? HwpTextExtractor.extract(data, maxChars)
+                : HwpxTextExtractor.extract(data, maxChars);
     }
 
     @SuppressWarnings("unchecked")

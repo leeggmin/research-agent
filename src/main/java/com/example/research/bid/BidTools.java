@@ -117,7 +117,7 @@ public class BidTools {
         }, c -> c.text().length() + "자 / 전체 " + c.totalChars() + "자");
     }
 
-    /** 공고 본문과 첨부의 종류, 읽을 수 있는지, 글자 수, 목차. HWPX 첨부는 {@link #MAX_PRELOADED_ATTACHMENTS}개까지 미리 연다. */
+    /** 공고 본문과 첨부의 종류, 읽을 수 있는지, 글자 수, 목차. HWP·HWPX 첨부는 {@link #MAX_PRELOADED_ATTACHMENTS}개까지 미리 연다. */
     static List<DocumentInfo> describeDocuments(BidDetail detail, BidDocumentService documents) {
         List<DocumentInfo> docs = new ArrayList<>();
         docs.add(new DocumentInfo(BidDocumentService.BODY, "공고 본문", "공고 본문", true, detail.bodyText().length(),
@@ -132,14 +132,14 @@ public class BidTools {
     }
 
     /**
-     * 첨부를 미리 열어 읽을 수 있는지, 길이와 목차를 확인한다. 확장자가 .hwpx여도 실제로는 구형 HWP인 첨부가 있어, 모델이 직접 열어 보다가
-     * 오류를 만나는 대신 처음부터 읽을 수 없는 이유를 알게 한다. 연 문서는 캐시되므로 이후 검색·읽기에서 다시 내려받지 않는다.
+     * 첨부를 미리 열어 읽을 수 있는지, 길이와 목차를 확인한다. 손상된 파일이나 확장자와 내용이 다른 파일(예: .hwpx인 PDF)이 있어, 모델이 직접
+     * 열어 보다가 오류를 만나는 대신 처음부터 읽을 수 없는 이유를 알게 한다. 연 문서는 캐시되므로 이후 검색·읽기에서 다시 내려받지 않는다.
      */
     private static DocumentInfo describe(BidDetail detail, BidAttachment attachment, boolean preload,
             BidDocumentService documents) {
         String kind = kind(attachment.name());
         if (!BidDocumentService.isSupported(attachment.name())) {
-            return new DocumentInfo(attachment.fileNo(), attachment.name(), kind, false, null, "HWPX 외 형식",
+            return new DocumentInfo(attachment.fileNo(), attachment.name(), kind, false, null, "HWP·HWPX 외 형식",
                     List.of(), attachment.url());
         }
         if (!preload) {

@@ -38,6 +38,7 @@ class BidToolsTest {
             3. 입찰참가자격
             ○ | 소프트웨어사업자(컴퓨터관련서비스사업) 업종을 등록한 업체
             """;
+    /** 서명만 있고 내용이 깨진 구형 HWP: 읽을 수 없는 첨부로 표시돼야 한다. */
     private static final byte[] LEGACY_HWP = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A,
             (byte) 0xE1 };
 
@@ -72,7 +73,7 @@ class BidToolsTest {
                         org.assertj.core.groups.Tuple.tuple("2", "제안요청서", true),
                         org.assertj.core.groups.Tuple.tuple("3", "기타 첨부", false));
         assertThat(info.documents().get(0).outline()).contains("3. 입찰참가자격 @" + BODY.indexOf("3. 입찰참가자격"));
-        assertThat(info.documents().get(1).unreadableReason()).contains("구형 HWP");
+        assertThat(info.documents().get(1).unreadableReason()).contains("HWP 문서를 열 수 없습니다");
         assertThat(info.documents().get(2).chars()).isPositive();
         assertThat(info.documents().get(2).outline()).containsExactly("1. 사업개요 @0", "2. 평가방법 @14");
         // 첨부를 미리 열어 보는 것은 도구 호출 1회로만 계산한다.
