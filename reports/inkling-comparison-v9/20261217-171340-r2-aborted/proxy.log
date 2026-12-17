@@ -1,0 +1,2 @@
+capture proxy listening on 127.0.0.1:8999
+"POST /control/label HTTP/1.1" 200 -
