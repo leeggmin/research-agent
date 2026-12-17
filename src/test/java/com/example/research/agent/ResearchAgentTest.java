@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -78,6 +79,30 @@ class ResearchAgentTest {
         assertThat(response.reportMarkdown()).startsWith("# 보고서");
         // 두 번째 모델 호출에는 도구 실행 결과가 대화 기록으로 전달되어야 한다
         assertThat(model.prompts.get(1).getInstructions()).hasSizeGreaterThan(model.prompts.get(0).getInstructions().size());
+    }
+
+    @Test
+    void sendsOlderToolResultsShortenedToModel() {
+        when(pageReader.read(anyString()))
+                .thenReturn(new PageContent(DOC_URL, DOC_URL, "Spring AI Reference", "본문".repeat(2_000), false));
+        ScriptedChatModel model = new ScriptedChatModel(
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "\"}")),
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "#2\"}")),
+                call -> text("# 보고서\n" + DOC_URL));
+        ResearchProperties properties = budget(12, 20, Duration.ofSeconds(30));
+        properties = new ResearchProperties(properties.agent(), new ResearchProperties.History(true, 1_000, 100),
+                properties.webSearch(), properties.github(), properties.http());
+
+        ResearchResponse response = agent(model, properties).research("조사");
+
+        assertThat(response.status()).isEqualTo(ResearchStatus.COMPLETED);
+        List<String> third = model.prompts.get(2).getInstructions().stream()
+                .filter(m -> m instanceof ToolResponseMessage)
+                .map(m -> ((ToolResponseMessage) m).getResponses().get(0).responseData())
+                .toList();
+        assertThat(third).hasSize(2);
+        assertThat(third.get(0)).startsWith("[이전 도구 결과를 줄임");
+        assertThat(third.get(1)).doesNotStartWith("[이전 도구 결과를 줄임").contains("본문본문");
     }
 
     @Test
@@ -153,6 +178,7 @@ class ResearchAgentTest {
     private static ResearchProperties budget(int maxToolCalls, int maxModelCalls, Duration timeout) {
         return new ResearchProperties(
                 new ResearchProperties.Agent(maxToolCalls, maxModelCalls, timeout, Duration.ZERO, 4, 10),
+                new ResearchProperties.History(true, 12_000, 600),
                 new ResearchProperties.WebSearch("http://unused", "key", 5),
                 new ResearchProperties.GitHub("http://unused", null, 5, 1000),
                 new ResearchProperties.Http(Duration.ofSeconds(1), Duration.ofSeconds(1), 0, Duration.ZERO, 1000, 1000, 1,

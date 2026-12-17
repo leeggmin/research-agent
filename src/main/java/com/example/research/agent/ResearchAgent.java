@@ -57,6 +57,7 @@ public class ResearchAgent {
     private final Clock clock;
     private final Resource systemPrompt;
     private final Semaphore runPermits;
+    private final ToolHistoryCompactor compactor;
 
     public ResearchAgent(ChatClient chatClient, ResearchToolsFactory toolsFactory, ReportService reportService,
             ResearchRunRepository repository, ResearchProperties properties,
@@ -72,6 +73,7 @@ public class ResearchAgent {
         this.clock = clock;
         this.systemPrompt = systemPrompt;
         this.runPermits = new Semaphore(Math.max(1, properties.agent().maxConcurrentRuns()));
+        this.compactor = new ToolHistoryCompactor(properties.history());
     }
 
     public ResearchResponse research(String query) {
@@ -106,7 +108,7 @@ public class ResearchAgent {
                         .param("today", LocalDate.now(clock).toString()))
                 .user(query)
                 .tools(task.tools().apply(state))
-                .advisors(new AgentGuardAdvisor(state))
+                .advisors(new AgentGuardAdvisor(state, compactor))
                 .call()
                 .chatResponse());
 
