@@ -28,6 +28,7 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 
 import com.example.research.config.ResearchProperties;
@@ -103,6 +104,41 @@ class ResearchAgentTest {
         assertThat(third).hasSize(2);
         assertThat(third.get(0)).startsWith("[이전 도구 결과를 줄임");
         assertThat(third.get(1)).doesNotStartWith("[이전 도구 결과를 줄임").contains("본문본문");
+    }
+
+    @Test
+    void appliesTaskContextBudgetParamsAndRendererWithoutCompactingHistory() {
+        when(pageReader.read(anyString()))
+                .thenReturn(new PageContent(DOC_URL, DOC_URL, "Spring AI Reference", "본문".repeat(2_000), false));
+        ScriptedChatModel model = new ScriptedChatModel(
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "\"}")),
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "#2\"}")),
+                call -> toolCalls(toolCall("readWebPage", "{\"url\":\"" + DOC_URL + "#3\"}")),
+                call -> text("{\"answer\": 1}"));
+        ResearchProperties properties = budget(12, 20, Duration.ofSeconds(30));
+        properties = new ResearchProperties(properties.agent(), new ResearchProperties.History(true, 1_000, 100),
+                properties.webSearch(), properties.github(), properties.http());
+        ResearchAgent agent = agent(model, properties);
+        ResearchToolsFactory toolsFactory = new ResearchToolsFactory(webSearch, pageReader, mock(GitHubService.class),
+                properties, Clock.systemUTC());
+        AgentTask task = new AgentTask(new ByteArrayResource("지침 {schema} 도구 {maxToolCalls}회".getBytes()),
+                toolsFactory::create, java.util.Map.of("schema", "{\"a\": \"값\"}"), state -> "미리 모은 근거", 2, false,
+                text -> "# 변환됨\n" + text);
+
+        ResearchResponse response = agent.run("질문", task);
+
+        Prompt first = model.prompts.get(0);
+        assertThat(first.getSystemMessage().getText()).isEqualTo("지침 {\"a\": \"값\"} 도구 2회");
+        assertThat(first.getUserMessage().getText()).isEqualTo("질문\n\n미리 모은 근거");
+        assertThat(response.query()).isEqualTo("질문");
+        assertThat(response.metrics().toolCalls()).isEqualTo(2);
+        assertThat(response.metrics().rejectedToolCalls()).isEqualTo(1);
+        assertThat(model.prompts.get(3).getInstructions().stream()
+                .filter(m -> m instanceof ToolResponseMessage)
+                .map(m -> ((ToolResponseMessage) m).getResponses().get(0).responseData()))
+                .hasSize(3)
+                .noneMatch(data -> data.startsWith("[이전 도구 결과를 줄임"));
+        assertThat(response.reportMarkdown()).contains("# 변환됨\n{\"answer\": 1}");
     }
 
     @Test

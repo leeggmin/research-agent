@@ -53,6 +53,15 @@ class HwpxTextExtractorTest {
     }
 
     @Test
+    void explainsLegacyHwpAndPdfFilesNamedHwpx() {
+        byte[] ole = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1, 0, 0 };
+        assertThatThrownBy(() -> HwpxTextExtractor.extract(ole, 1000))
+                .isInstanceOf(ExternalApiException.class).hasMessageContaining("구형 HWP");
+        assertThatThrownBy(() -> HwpxTextExtractor.extract("%PDF-1.7".getBytes(StandardCharsets.US_ASCII), 1000))
+                .isInstanceOf(ExternalApiException.class).hasMessageContaining("PDF");
+    }
+
+    @Test
     void doesNotResolveExternalEntities(@TempDir Path dir) throws IOException {
         Path secret = Files.writeString(dir.resolve("secret.txt"), "TOP-SECRET");
         String xml = "<?xml version=\"1.0\"?><!DOCTYPE hs:sec [<!ENTITY xxe SYSTEM \"" + secret.toUri() + "\">]>"

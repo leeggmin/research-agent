@@ -13,6 +13,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -38,6 +39,8 @@ public class BidAnalysisService {
 
     private static final Logger log = LoggerFactory.getLogger(BidAnalysisService.class);
     private static final Pattern REPORT_FILE = Pattern.compile("(\\d{1,10})\\.md");
+    /** 미리 모은 근거에 없는 항목을 찾는 데 쓰는 도구 호출 한도. */
+    static final int GAP_FILL_TOOL_CALLS = 3;
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final ResearchAgent agent;
@@ -45,7 +48,8 @@ public class BidAnalysisService {
     private final NiaBidProperties properties;
     private final Clock clock;
     private final ZoneId zone;
-    private final AgentTask task;
+    private final Resource systemPrompt;
+    private final BidEvidenceCollector collector;
 
     public BidAnalysisService(ResearchAgent agent, BidDocumentService documents, NiaBidProperties properties,
             Clock clock, @Value("classpath:prompts/bid-analyst-system.st") Resource systemPrompt) {
@@ -54,13 +58,24 @@ public class BidAnalysisService {
         this.properties = properties;
         this.clock = clock;
         this.zone = ZoneId.of(properties.zone());
-        this.task = new AgentTask(systemPrompt, state -> new BidTools(state, documents, clock));
+        this.systemPrompt = systemPrompt;
+        this.collector = new BidEvidenceCollector(documents, clock);
+    }
+
+    /**
+     * 코드가 공고 본문과 제안요청서의 필요한 장을 미리 모아 사용자 메시지로 보내고, 모델은 근거에 없는 항목만 도구로 찾은 뒤 정해진 JSON으로
+     * 답한다. 도구를 몇 번만 쓰므로 도구 결과를 줄여 보내지 않는다. 보고서 Markdown은 {@link BidReport}가 만든다.
+     */
+    private AgentTask task(String bcIdx) {
+        return new AgentTask(systemPrompt, state -> new BidTools(state, documents, clock),
+                Map.of("reportSchema", BidReport.SCHEMA), state -> collector.collect(bcIdx, state), GAP_FILL_TOOL_CALLS,
+                false, BidReport::toMarkdown);
     }
 
     public ResearchResponse analyze(String bcIdx) {
         String id = BidDocumentService.requireBcIdx(bcIdx);
-        ResearchResponse response = agent.run("NIA 입찰공고(bcIdx=" + id + ")를 분석해 보고서를 작성해 줘. "
-                + "사업 내용과 입찰 참여에 필요한 요건을 빠짐없이 확인해 줘.", task);
+        ResearchResponse response = agent.run("NIA 입찰공고(bcIdx=" + id + ")를 아래 근거로 분석해 줘. "
+                + "사업 내용과 입찰 참여에 필요한 요건을 빠짐없이 확인해 줘.", task(id));
         if (response.status() == ResearchStatus.FAILED) {
             // 실패한 결과는 저장하지 않아 다음 추천 실행에서 다시 시도되게 한다.
             log.warn("입찰공고 분석 실패 bcIdx={} runId={} error={}", id, response.runId(), response.error());
