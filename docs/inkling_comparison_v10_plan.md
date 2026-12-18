@@ -1,6 +1,6 @@
 # Inkling 직접 호출과 에이전트 비교 v10 실행계획
 
-작성: 2026-12-17 · 상태: **실행 전**. 모델 서버의 최대 입력 길이를 확인한 뒤 결정 1~3을 정한다 · 이전: [v9 결과](inkling_comparison_v9.md) · 스크립트: [비교 실험 스크립트 기록](inkling_comparison_scripts.md) · 에이전트 수정 내역: [이 브랜치의 에이전트 수정](agent_changes_inkling_branch.md) · 진행 기록(실행 중 자동 갱신): [progress.md](../reports/inkling-comparison-v10/progress.md)
+작성: 2026-12-17 · 상태: **측정 완료**(입찰 2026-12-18 09:10~11:09, 30263 에이전트 재측정 11:24~12:07, 기술 조사 1회 12:07~12:27). 결과: [v10 결과](inkling_comparison_v10.md). 결정은 [결정 기록](#결정-기록-2026-12-18) · 이전: [v9 결과](inkling_comparison_v9.md) · 스크립트: [비교 실험 스크립트 기록](inkling_comparison_scripts.md) · 에이전트 수정 내역: [이 브랜치의 에이전트 수정](agent_changes_inkling_branch.md) · 진행 기록(실행 중 자동 갱신): [progress.md](../reports/inkling-comparison-v10/progress.md)
 
 ## 무엇을 비교하나
 
@@ -111,13 +111,13 @@ v10은 **사람이 채팅으로 묻는 방식**과 지금의 에이전트를 비
 | 항목 | 직접 호출 plain | 직접 호출 docs | 에이전트 |
 | --- | --- | --- | --- |
 | 사람 행동에 비유하면 | 질문만 입력 | 공식 문서 7쪽을 열어 복사해 붙이고 질문 | 앱에 질문 |
-| 자료 | 없음. 모델이 아는 것으로 답함 | [research_sources.json](../scripts/research_sources.json)의 공식 문서 7건, 본문 전체 | 앱이 웹 검색(Tavily)과 문서 읽기 도구로 직접 찾음 |
+| 자료 | 없음. 모델이 아는 것으로 답함 | [research_sources.json](../scripts/research_sources.json)의 공식 문서 13건, 본문 전체 | 앱이 웹 검색(Tavily)과 문서 읽기 도구로 직접 찾음 |
 | 요청 | v4~v7 질문 그대로 (기준일만 실행일) | 같은 질문에서 "웹 검색으로 찾아"를 "붙인 문서를 근거로"로 바꿈 | v4~v7 질문 그대로, `POST /api/research` |
 | 요청 단위 | 1회 | 1회 | 도구 반복(검색·읽기) + 최종 보고서 |
 | 출력 제한 | 없음 | 없음 | 없음 |
 | 결과 파일 | `research-direct-plain.report.md` | `research-direct-docs.report.md` | `research-agent.report.md` |
 
-docs에 붙이는 문서(관점마다 두 프레임워크의 공식 문서 한 쪽씩, Spring 통합은 LangChain4j만):
+docs에 붙이는 문서(관점마다 두 프레임워크의 공식 문서, Spring 통합은 LangChain4j만). 2026-12-18에 Spring AI 문서가 개편돼 도구 호출·MCP는 개요 + 핵심 하위 페이지로 바꿨다(Spring AI 9건, 13건 합계 379,517자). 아래 표는 2026-12-17 기준 원래 목록이다. 지금 목록은 [결정 기록](#결정-기록-2026-12-18)에 있다.
 
 | 관점 | Spring AI | LangChain4j |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ docs에 붙이는 문서(관점마다 두 프레임워크의 공식 문서 한 �
 - **네 관점:** 도구 호출, MCP, Spring 통합, 운영을 다뤘는지(키워드로 확인)
 - **상황별 권장:** "어떤 상황에 무엇이 적합한지"를 말했는지
 - **인용 검증:** 보고서의 URL이 실제로 근거가 된 자료인지
-  - docs: 붙인 문서 7건의 URL이면 확인된 인용
+  - docs: 붙인 문서 13건의 URL이면 확인된 인용
   - 에이전트: 앱이 실제로 읽은 출처(`sources`)에 있으면 확인된 인용
   - plain: 자료가 없으므로 모든 URL이 확인 안 된 인용이다. 모델이 기억으로 만든 URL이 얼마나 되는지 본다.
 
@@ -180,6 +180,35 @@ agent-size는 입력량을 에이전트와 맞추지만, 들어가는 정보는 
   - docs는 "사람이 공식 문서를 찾아 붙였을 때"를 보여 준다. 에이전트와 가장 공정하게 비교되는 경로다.
 - docs가 최대 길이를 넘으면 docs만 빼고 plain과 에이전트를 비교한다.
 - 에이전트는 `TAVILY_API_KEY`가 있어야 웹 검색을 한다. 키가 없으면 기술 조사 전체를 빼고(`--skip-research`) 입찰만 측정한다.
+
+### 결정 기록 (2026-12-18)
+
+상한 확인: [check-20261218-091039/limits.md](../reports/inkling-comparison-v10/check-20261218-091039/limits.md). 모델 최대 길이는 **262,144토큰**(`/v1/models`)이다. 입력 토큰은 모두 서버 `/tokenize`로 셌고, 모든 요청이 "입력 + 3.2만"에 들어간다.
+
+| 요청 | 글자 수 | 입력 토큰 |
+| --- | ---: | ---: |
+| 30266 full | 142,493 | 109,728 |
+| 30266 agent-size | 45,502 | 35,598 |
+| 30263 full | 102,585 | 79,480 |
+| 30263 agent-size | 46,870 | 36,176 |
+
+- **결정 1 (입력 크기):** agent-size로 3회 본 측정, full로 1회 보조 측정. 보조 회차는 `--tag full`로 같은 진행 기록에 이어 붙인다(`full-r1`).
+- **결정 2 (공고): 30266·30263.**
+  - 30270은 2026-12-18 10:00에 마감해 측정에서 뺐다. 마감 전에 바로 측정을 시작하려고 제외 키워드에 **"디지털배움터"를 더해** 앱이 30270을 고르지 않게 했다(30266·30263에는 이 말이 없음을 스캔으로 확인). 게시판(cbIdx=78336)에서 마감 전이면서 기존 관심 키워드에 걸리는 공고는 30266뿐이었다.
+  - 30263(디지털서비스 이용지원시스템 운영관리, 12-22 마감)을 넣으려고 관심 키워드에 **"디지털서비스"를 더했다**. 이 키워드로 스캔하면 다른 진행 중 공고(30282·30283·30227)는 잡히지 않는다.
+  - 직접 호출 요청의 "관심 분야"·"제외하는 사업" 문구와 앱 키워드를 같게 맞췄다. 실행기가 `inkling_v10.PROFILE`을 앱 출력 폴더의 `keywords.json`으로 넣는다(앱 코드는 바꾸지 않음).
+  - 30263 사실 12개를 원문(공고 본문·공고서·제안요청서)에서 확인해 [bid_facts.json](../scripts/bid_facts.json)에 넣었다. 30266과 같은 범주다. 사업금액 2,992,268,898원, 사업기간 2027-01-01~2028-12-31(장기계속계약), 기술 90%·가격 10%, 협상적격 85%, 발표 15분·질의 10분, 차등점수제(3점).
+  - v9와 공고가 하나(30266)만 겹친다.
+- **결정 3 (기술 조사): 이번에는 빼고 추후 실행 계획으로 미룬다**(`--skip-research`). `TAVILY_API_KEY`도 없었다.
+  - 미룰 때 고려할 점: Spring AI 문서가 2.0으로 개편돼(2026-12-17~18 사이) 도구 호출 페이지가 43,997자→5,285자, MCP 페이지가 11,299자→6,678자의 개요 페이지가 됐다. 본문은 하위 페이지(Defining Tools, The Tool Calling Loop, MCP Client, MCP Server 등)로 옮겨 갔다. 예전 목록대로 붙이면 docs 자료가 Spring AI 34,513자 대 LangChain4j 268,448자로 치우친다.
+  - **고침 (2026-12-18):** [research_sources.json](../scripts/research_sources.json)에서 Spring AI 도구 호출과 MCP를 개요 + 핵심 하위 페이지로 바꿨다. 주소는 새 주소다(예전 주소는 새 주소로 넘어감).
+    - 도구 호출: 개요, Defining Tools, The Tool Calling Loop, ToolCallingAdvisor. 합계 44,384자로 개편 전 한 페이지(43,997자)와 비슷하다.
+    - MCP: 개요, MCP Client, MCP Server, Using MCP Tools. 합계 44,135자다(LangChain4j 62,707자).
+    - 뺀 것: MCP 2026-07-28 스펙 세부(각 3~4만 자), 보안, 도구 검색, 호출 확인, 인자 보강.
+    - 결과: Spring AI 111,069자 대 LangChain4j 268,448자(13건). docs 요청은 381,379자, 글자 수 추정 약 11만 토큰이다. 실행 전 check로 서버 토큰 수를 다시 센다.
+- **기술 조사 실행 (2026-12-18):** 결정 3을 바꿔 Tavily 키를 사용자 환경 변수로 받아 `--tag research --only research-direct,research-agent`로 돌렸다. 3회 계획이었으나 사용자 요청으로 **1회만 쓰고 멈췄다**. 2회차는 에이전트만 끝난 채 중단했고 쓰지 않는다. 실행: [run-research.sh](../reports/inkling-comparison-v10/run-research.sh), 출력 `runner-research.log`. 결과는 [v10 결과의 기술 조사](inkling_comparison_v10.md#기술-조사).
+- 앱 jar는 hwplib이 빠진 이전 빌드여서 `gradlew bootJar`(Java 21)로 다시 만들었다.
+- 실행: [run-v10.sh](../reports/inkling-comparison-v10/run-v10.sh), 출력 `runner.log`.
 
 ## 실행 절차
 

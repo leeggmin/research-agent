@@ -54,8 +54,9 @@ SERVER_URL = MODEL_URL[:-3] if MODEL_URL.endswith("/v1") else MODEL_URL
 APP = os.getenv("BID_AGENT_URL", "http://127.0.0.1:8081").rstrip("/")
 PROXY = os.getenv("INKLING_CAPTURE_PROXY", "http://127.0.0.1:8999").rstrip("/")
 KST = timezone(timedelta(hours=9))
-PROFILE = {"include": ["AI", "인공지능", "SaaS", "플랫폼", "클라우드", "웹", "웹개발"],
-           "exclude": ["임차", "복합기", "인쇄", "홍보"]}
+# 앱 기본값에 관심 "디지털서비스"(30263을 넣기 위해), 제외 "디지털배움터"(30270을 빼기 위해)를 더했다(2026-12-18). 실행기가 같은 값을 앱 keywords.json으로 넣는다
+PROFILE = {"include": ["AI", "인공지능", "SaaS", "플랫폼", "클라우드", "웹", "웹개발", "디지털서비스"],
+           "exclude": ["임차", "복합기", "인쇄", "홍보", "디지털배움터"]}
 POLICIES = ("full", "agent-size")
 RESEARCH_MODES = ("plain", "docs")
 SOURCES_FILE = Path(__file__).with_name("research_sources.json")
@@ -359,6 +360,13 @@ def parse_fit(answer):
             summary.append(m.group(1).strip())
         if len(summary) == 3:
             break
+    if len(summary) < 3:  # 요약을 한 줄에 쓴 경우: ①②③·(1)(2)(3) 표시로, 없으면 문장 끝으로 나눈다
+        line = re.sub(r"^.*?요약\s*\**\s*[:：]?\s*\**", "", tail.splitlines()[0] if tail else "").strip()
+        parts = [p.strip() for p in re.split(r"[①②③]|\(\d\)", line) if p.strip()]
+        if len(parts) != 3:
+            parts = [p.strip() for p in re.split(r"(?<=[.다])\s+(?=\S)", line) if p.strip()]
+        if len(parts) == 3:
+            summary = parts
     return {"fitScore": int(score.group(1)) if score else None,
             "fitReason": reason.group(1).strip() if reason else None,
             "summary": summary, "parsed": bool(score and reason and len(summary) == 3)}
@@ -610,13 +618,14 @@ def progress(base):
     status = read_json(base / "status.json") if (base / "status.json").exists() else {"runs": {}}
     now = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
     lines = ["# v10 진행 기록", "",
-             f"자동 갱신 · 마지막 갱신 {now} (Asia/Seoul) · 입력 정책 `{status.get('input')}` · "
+             f"자동 갱신 · 마지막 갱신 {now} (Asia/Seoul) · "
              f"계획: [v10 실행계획](../../docs/inkling_comparison_v10_plan.md)", "",
-             "## 진행 상황", "", "| 회차 | 순서 | 상태 | 시작 | 끝 |", "| --- | --- | --- | --- | --- |"]
+             "## 진행 상황", "", "| 회차 | 입력 정책 | 순서 | 상태 | 시작 | 끝 |", "| --- | --- | --- | --- | --- | --- |"]
     for name, r in status["runs"].items():
         order = " → ".join(STEP_NAMES.get(s, s) for s in r["order"])
         state = r["state"] if r["state"] != "running" else f"진행 중: {STEP_NAMES.get(r.get('current'), r.get('current'))}"
-        lines.append(f"| {name} | {order} | {state} | {r.get('startedAt', '')} | {r.get('finishedAt', '')} |")
+        lines.append(f"| {name} | {r.get('input', status.get('input'))} | {order} | {state} "
+                     f"| {r.get('startedAt', '')} | {r.get('finishedAt', '')} |")
     for name, r in status["runs"].items():
         run = Path(r["dir"])
         lines += ["", f"## {name}", ""]

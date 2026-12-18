@@ -7,8 +7,8 @@ Inkling 직접 호출과 에이전트 비교(v3~v10)에 쓴 스크립트를 정�
 | 파일 | 하는 일 |
 | --- | --- |
 | [inkling_v10.py](../scripts/inkling_v10.py) | v10 단계별 명령. `check`(자료 수집·모델 상한 확인), `bids-direct`·`bids-agent`(입찰 사람 방식·8081 추천), `research-direct`·`research-agent`(기술 조사 plain·docs·8081 `/api/research`), `research-check`(관점·인용 검사), `summarize`, `progress`(진행 기록 문서), `aggregate` |
-| [run_inkling_v10.py](../scripts/run_inkling_v10.py) | v10 반복 측정. 상한을 확인하지 못했거나 요청이 상한을 넘거나 `TAVILY_API_KEY`가 없으면 시작하지 않는다. 단계마다 `status.json`·`progress.md`를 고치고 회차마다 `RUN n/N DONE`을 출력한다 |
-| [research_sources.json](../scripts/research_sources.json) | 기술 조사 docs 직접 호출에 붙이는 공식 문서 7건(Spring AI·LangChain4j, 관점별) |
+| [run_inkling_v10.py](../scripts/run_inkling_v10.py) | v10 반복 측정. 상한을 확인하지 못했거나 요청이 상한을 넘거나 `TAVILY_API_KEY`가 없으면 시작하지 않는다. 단계마다 `status.json`·`progress.md`를 고치고 회차마다 `RUN n/N DONE`을 출력한다. 앱 키워드는 `inkling_v10.PROFILE`을 `keywords.json`으로 넣어 맞춘다. `--tag`를 주면 회차 이름이 `<tag>-r<n>`이 되고 이전 진행 기록에 이어 붙는다(다른 입력 정책의 보조 회차용) |
+| [research_sources.json](../scripts/research_sources.json) | 기술 조사 docs 직접 호출에 붙이는 공식 문서 13건(Spring AI 9건·LangChain4j 4건, 관점별). Spring AI 2.0 개편 뒤 개요 + 핵심 하위 페이지로 바꿈(2026-12-18) |
 | [nia_scan.py](../scripts/nia_scan.py) | NIA 게시판 후보 수집, 공고 상세, 첨부 글자 추출(HWPX, 구형 HWP). 앱과 같은 규칙 |
 | [inkling_capture_proxy.py](../scripts/inkling_capture_proxy.py) | 모델 호출을 가로채 요청·응답·시간을 기록하는 프록시(포트 8999) |
 | [check_bid_report_facts.py](../scripts/check_bid_report_facts.py) + [bid_facts.json](../scripts/bid_facts.json) | 보고서의 핵심 사실 포함 여부와 제출 순서 검사. 공고별 사실은 JSON에 있다 |
