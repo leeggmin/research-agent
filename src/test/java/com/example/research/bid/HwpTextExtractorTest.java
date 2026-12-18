@@ -13,6 +13,7 @@ import com.example.research.service.ExternalApiException;
 
 import kr.dogfoot.hwplib.object.HWPFile;
 import kr.dogfoot.hwplib.object.bodytext.Section;
+import kr.dogfoot.hwplib.object.bodytext.control.ControlHeader;
 import kr.dogfoot.hwplib.object.bodytext.control.ControlTable;
 import kr.dogfoot.hwplib.object.bodytext.control.ControlType;
 import kr.dogfoot.hwplib.object.bodytext.control.table.Cell;
@@ -47,6 +48,25 @@ class HwpTextExtractorTest {
         // hwplib 기본 추출기는 표 칸을 한 줄로 붙인다. 칸마다 줄을 바꿔야 장 제목과 항목을 찾을 수 있다.
         assertThat(HwpTextExtractor.text(file, 1_000))
                 .isEqualTo("1. 사업개요\n표 앞\n사업금액\n228,684,820원\n표 뒤\n2. 평가방법");
+    }
+
+    @Test
+    void readsTextInsideHeaderControls() throws UnsupportedEncodingException {
+        // 머리말 같은 개체는 hwplib 추출기에 맡긴다. 문단 번호 머리 생성기를 null로 넘기면 NullPointerException이 나서
+        // 문서 전체를 "읽을 수 없음"으로 처리했다 (NIA 30263 제안요청서).
+        HWPFile file = BlankFileMaker.make();
+        Section section = file.getBodyText().getSectionList().get(0);
+        Paragraph withHeader = section.addNewParagraph();
+        withHeader.createText();
+        withHeader.getText().addExtendCharForHeader();
+        withHeader.getText().addString("본문");
+        withHeader.createControlList();
+        ControlHeader header = (ControlHeader) withHeader.addNewControl(ControlType.Header);
+        Paragraph inHeader = header.getParagraphList().addNewParagraph();
+        inHeader.createText();
+        inHeader.getText().addString("제안요청서 머리말");
+
+        assertThat(HwpTextExtractor.text(file, 1_000)).isEqualTo("제안요청서 머리말\n본문");
     }
 
     @Test

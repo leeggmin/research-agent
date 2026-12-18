@@ -22,6 +22,7 @@ import kr.dogfoot.hwplib.reader.HWPReader;
 import kr.dogfoot.hwplib.tool.textextractor.ForControl;
 import kr.dogfoot.hwplib.tool.textextractor.TextExtractMethod;
 import kr.dogfoot.hwplib.tool.textextractor.TextExtractOption;
+import kr.dogfoot.hwplib.tool.textextractor.paraHead.ParaHeadMaker;
 
 /**
  * 구형 한글 HWP(5.0, OLE 복합 문서) 첨부에서 본문 텍스트를 추출한다. 파일 해석은 hwplib에 맡긴다.
@@ -83,8 +84,9 @@ public final class HwpTextExtractor {
 
         StringBuilder text = new StringBuilder();
         try {
+            ParaHeadMaker heads = new NoParaHead(file);
             for (Section section : file.getBodyText().getSectionList()) {
-                paragraphs(section, text, maxChars);
+                paragraphs(section, text, maxChars, heads);
                 if (text.length() >= maxChars) {
                     break;
                 }
@@ -104,18 +106,19 @@ public final class HwpTextExtractor {
         return result;
     }
 
-    private static void paragraphs(ParagraphListInterface list, StringBuilder out, int maxChars)
+    private static void paragraphs(ParagraphListInterface list, StringBuilder out, int maxChars, ParaHeadMaker heads)
             throws UnsupportedEncodingException {
         if (list == null) {
             return;
         }
         for (int i = 0; i < list.getParagraphCount() && out.length() < maxChars; i++) {
-            paragraph(list.getParagraph(i), out, maxChars);
+            paragraph(list.getParagraph(i), out, maxChars, heads);
         }
     }
 
     /** 문단 글자를 순서대로 옮기고, 표 같은 개체는 글자 속 자리에 끼워 넣는다. 문단이 끝나면 줄을 바꾼다. */
-    private static void paragraph(Paragraph paragraph, StringBuilder out, int maxChars) throws UnsupportedEncodingException {
+    private static void paragraph(Paragraph paragraph, StringBuilder out, int maxChars, ParaHeadMaker heads)
+            throws UnsupportedEncodingException {
         ParaText text = paragraph.getText();
         List<Control> controls = paragraph.getControlList();
         int controlIndex = 0;
@@ -148,7 +151,7 @@ public final class HwpTextExtractor {
                     case ControlExtend -> {
                         // hwplib처럼 확장 문자 순서와 컨트롤 목록 순서가 같다고 본다.
                         if (controls != null && controlIndex < controls.size()) {
-                            control(controls.get(controlIndex++), out, maxChars);
+                            control(controls.get(controlIndex++), out, maxChars, heads);
                         }
                     }
                 }
@@ -157,24 +160,41 @@ public final class HwpTextExtractor {
         newLine(out);
     }
 
-    private static void control(Control control, StringBuilder out, int maxChars) throws UnsupportedEncodingException {
+    private static void control(Control control, StringBuilder out, int maxChars, ParaHeadMaker heads)
+            throws UnsupportedEncodingException {
         if (control instanceof ControlTable table) {
             newLine(out);
             for (Row row : table.getRowList()) {
                 for (Cell cell : row.getCellList()) {
-                    paragraphs(cell.getParagraphList(), out, maxChars);
+                    paragraphs(cell.getParagraphList(), out, maxChars, heads);
                 }
             }
             return;
         }
         StringBuilder inner = new StringBuilder();
         ForControl.extract(control, new TextExtractOption(TextExtractMethod.InsertControlTextBetweenParagraphText),
-                null, inner);
+                heads, inner);
         String value = inner.toString().strip();
         if (!value.isEmpty()) {
             newLine(out);
             out.append(value);
             newLine(out);
+        }
+    }
+
+    /**
+     * 문단 번호 머리를 붙이지 않는 {@link ParaHeadMaker}. hwplib는 머리말·글상자 같은 개체의 문단마다 이 값을 부르므로 null을 넘기면
+     * NullPointerException이 난다(30263 제안요청서). 본문 문단에도 번호 머리를 붙이지 않으므로 개체 안도 같게 둔다.
+     */
+    private static final class NoParaHead extends ParaHeadMaker {
+
+        NoParaHead(HWPFile file) {
+            super(file);
+        }
+
+        @Override
+        public String paraHeadString(Paragraph paragraph) {
+            return "";
         }
     }
 
