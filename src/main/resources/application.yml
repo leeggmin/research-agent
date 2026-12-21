@@ -32,6 +32,12 @@ research:
     final-answer-reserve: 30s
     max-concurrent-runs: 4
     max-stored-runs: 100
+  history:
+    # 모델에 다시 보내는 이전 도구 결과를 줄여 호출당 입력 토큰을 제한한다. 최신 결과부터 합계 12,000자까지는 원문,
+    # 그보다 오래된 결과는 앞 600자만 보낸다. 끄려면 enabled: false
+    enabled: true
+    max-tool-response-chars: 12000
+    compacted-chars: 600
   web-search:
     base-url: https://api.tavily.com
     api-key: ${TAVILY_API_KEY:}

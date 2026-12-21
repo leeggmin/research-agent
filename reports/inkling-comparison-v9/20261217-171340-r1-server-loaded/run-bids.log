@@ -1,0 +1,16 @@
+$ scripts/compare_inkling_v9.py direct-matched --out C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\20261217-171340-r1 --templates C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\templates.json
+direct-matched: 30270 analysis
+direct-matched: 30270 fit
+direct-matched: 30266 analysis
+direct-matched: 30266 fit
+{"30270": {"analysisMs": 374602, "fitMs": 103852, "totalMs": 478478, "reportParsed": true, "fitScore": 4}, "30266": {"analysisMs": 248312, "fitMs": 64595, "totalMs": 312970, "reportParsed": true, "fitScore": 4}}
+exit=0
+$ scripts/compare_inkling_v4.py bids-agent --out C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\20261217-171340-r1 --analysis-dir C:\Users\User\work\2026\research-agent\reports\compare-bids-v9-r1
+bids-agent: start
+bids-agent: 2 candidates
+bids-agent: done
+C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\20261217-171340-r1
+exit=0
+$ scripts/compare_inkling_v9.py verify --out C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\20261217-171340-r1 --templates C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\templates.json
+verify: {"30270": {"analysis": {"systemSame": true, "userSame": true}, "fit": {"systemSame": true, "headSame": true, "formatSame": true}}, "30266": {"analysis": {"systemSame": true, "userSame": true}, "fit": {"systemSame": true, "headSame": true, "formatSame": true}}}
+exit=0

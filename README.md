@@ -90,14 +90,14 @@ OpenAI 대신 vLLM, LM Studio 등 OpenAI 호환 API를 제공하는 로컬 서�
 [한국지능정보사회진흥원 입찰공고 게시판](https://www.nia.or.kr/site/nia_kor/ex/bbs/List.do?cbIdx=78336)에서 관심 키워드에 맞는 마감 전 공고를 찾아 적합도, 추천 이유, 3줄 요약과 함께 추천합니다. `http://localhost:8080/bids.html`에서 키워드를 관리하고 추천 결과를 봅니다.
 
 1. **후보 탐색 (LLM 없음):** 최근 `scan-days`(기본 30일) 안에 등록된 공고의 공고명과 본문 입찰개요에서 관심 키워드를 찾습니다. 제외 키워드가 있거나 제출 마감이 지난 공고는 뺍니다. 마감일과 사업금액은 본문에서 읽습니다.
-2. **분석 (에이전트):** 후보마다 분석 에이전트가 공고 본문과 첨부(HWPX: 공고서, 제안요청서)에서 필요한 부분을 찾아 읽고 보고서를 씁니다. 도구: `getBidNotice`(기본 정보·문서 목록), `searchBidDocument`(키워드 주변 발췌), `readBidDocument`(위치 지정 읽기). 보고서는 `reports/bids/{bcIdx}.md`로 저장하며, 이미 분석한 공고는 다시 분석하지 않습니다.
+2. **분석 (에이전트):** 후보마다 분석 에이전트가 공고 본문과 첨부(HWP·HWPX: 공고서, 제안요청서)에서 필요한 부분을 찾아 읽고 보고서를 씁니다. 도구: `getBidNotice`(기본 정보·문서 목록), `searchBidDocument`(키워드 주변 발췌), `readBidDocument`(위치 지정 읽기). 보고서는 `reports/bids/{bcIdx}.md`로 저장하며, 이미 분석한 공고는 다시 분석하지 않습니다.
 3. **추천 판단 (LLM 1회):** 보고서, 공고 본문 앞부분, 관심 키워드를 보고 적합도(1~5), 추천 이유, 3줄 요약을 만듭니다. 결과는 `reports/bids/recommendations.json`에 저장합니다.
 
 - 매일 09:30(Asia/Seoul, `research.bid.enabled`)에 자동 실행되며, 화면의 **지금 추천 받기**로 바로 실행할 수 있습니다(백그라운드 실행, 진행 상황 표시).
 - 공고 한 건 분석에 로컬 LLM 기준 수 분이 걸리므로, 1회 실행에서 마감이 가까운 순으로 최대 `max-per-run`(기본 5)건만 새로 분석합니다. 나머지는 '분석 대기'로 표시되고 다음 실행에서 처리합니다. 분석에 실패한 공고도 다음 실행에서 다시 시도합니다.
 - 키워드는 화면에서 수정하며 `reports/bids/keywords.json`에 저장됩니다(없으면 `application.yml`의 `include-keywords`, `exclude-keywords` 사용). 키워드를 바꾸면 분석은 재사용하고 적합도만 다시 판단합니다.
 - 화면 아래 **전체 공고** 목록에서 공고를 검색하고 개별로 분석할 수도 있습니다.
-- 첨부는 HWPX만 읽습니다(최근 공고 첨부는 모두 HWPX). HWP·PDF 첨부는 지원하지 않는다고 에이전트에 알려 주며, 이때는 공고 본문으로 분석합니다.
+- 첨부는 HWPX와 구형 HWP(5.0)를 읽습니다. 형식은 확장자가 아니라 파일 내용으로 판별합니다(확장자가 .hwpx인 구형 HWP도 있음). 구형 HWP는 [hwplib](https://github.com/neolord0/hwplib)로 읽고, 문단과 표 칸마다 한 줄로 뽑습니다. PDF 등 다른 형식과 DRM 문서는 지원하지 않는다고 에이전트에 알려 주며, 이때는 공고 본문으로 분석합니다.
 - 문서가 길면 `research.agent.timeout`(로컬 프로필 600초)에 걸려 분석이 `PARTIAL`이 될 수 있습니다. 이때 추천 카드에 '문서 일부만 확인' 표시가 붙고, 요약은 공고 본문을 함께 참고해 작성합니다.
 
 ### 요청 예시
@@ -136,7 +136,7 @@ src/main/java/com/example/research/
 │                UrlSafetyValidator(SSRF), ExternalCallExecutor(재시도), ReportService
 ├── state/       ResearchRunState(실행 상태·예산), ResearchRunRepository(메모리)
 ├── trend/       TrendScheduler(매일 예약 실행), TrendReportService(질문 구성·파일 저장), TrendController
-├── bid/         NiaBidClient·NiaBidParser(게시판 조회), HwpxTextExtractor(HWPX 텍스트), BidTools(@Tool),
+├── bid/         NiaBidClient·NiaBidParser(게시판 조회), HwpxTextExtractor·HwpTextExtractor(HWPX·HWP 텍스트), BidTools(@Tool),
 │                BidAnalysisService(분석·저장), BidMatcher(키워드·마감일 판별), LlmFitAssessor(적합도 판단),
 │                BidRecommendationService(추천 실행), BidProfileStore(키워드), BidScheduler, BidController
 ├── config/      AgentConfig, ResearchProperties
@@ -237,7 +237,7 @@ opa test policy -v
 - `ReportServiceTest`: 미검증 인용 분리, 부분 보고서 생성 검증
 - `TavilyWebSearchServiceTest`: 검색 기간(`time_range`) 전달과 발행일 반환 검증
 - `TrendReportServiceTest`: 동향 조사 질문 구성, 보고서 저장·재실행 시 파일 분리, 저장 폴더 밖 파일 조회 차단 검증
-- `NiaBidParserTest`·`HwpxTextExtractorTest`·`BidDocumentTest`: 게시판 HTML 파싱, HWPX 텍스트 추출(외부 엔터티 차단 포함), 문서 키워드 검색·구간 읽기 검증
+- `NiaBidParserTest`·`HwpxTextExtractorTest`·`HwpTextExtractorTest`·`BidDocumentTest`: 게시판 HTML 파싱, HWPX 텍스트 추출(외부 엔터티 차단 포함), 구형 HWP 텍스트 추출(표 칸 줄바꿈, 내용 기준 형식 판별), 문서 키워드 검색·구간 읽기 검증
 - `BidAnalysisServiceTest`: 분석 보고서 저장, 실패 분석 미저장, 저장 폴더 밖 조회 차단 검증
 - `BidMatcherTest`: 공고명·입찰개요 키워드 매칭, 제외 키워드, 공고 형식별 마감일·사업금액 판별 검증
 - `BidRecommendationServiceTest`: 추천 후보 선별(기간·마감·제외), 분석 재사용, 키워드 변경 시 적합도만 재판단, 실패 재시도, 중복 실행 방지, 이전 저장 형식 호환 검증

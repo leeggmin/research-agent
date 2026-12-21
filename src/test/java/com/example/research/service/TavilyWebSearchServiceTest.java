@@ -23,6 +23,7 @@ class TavilyWebSearchServiceTest {
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final ResearchProperties properties = new ResearchProperties(
             new ResearchProperties.Agent(12, 20, Duration.ofSeconds(30), Duration.ZERO, 4, 10),
+            new ResearchProperties.History(true, 12_000, 600),
             new ResearchProperties.WebSearch("https://tavily.test", "key", 5),
             new ResearchProperties.GitHub("http://unused", null, 5, 1000),
             new ResearchProperties.Http(Duration.ofSeconds(1), Duration.ofSeconds(1), 0, Duration.ZERO, 1000, 1000, 1, "test"));

@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:8081/api/bids/recommendations/run",
+  "method": "POST",
+  "startedAtUtc": "2026-12-17T06:23:02.929675+00:00",
+  "finishedAtUtc": "2026-12-17T06:23:02.952740+00:00",
+  "durationMs": 23,
+  "statusCode": 202,
+  "requestBytes": 0,
+  "responseBytes": 301
+}

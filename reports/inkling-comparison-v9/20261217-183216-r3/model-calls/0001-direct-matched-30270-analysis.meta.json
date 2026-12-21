@@ -1,0 +1,10 @@
+{
+  "label": "direct-matched-30270-analysis",
+  "startedAtUtc": "2026-12-17T11:09:33.829601+00:00",
+  "requestBytes": 108750,
+  "path": "/v1/chat/completions",
+  "finishedAtUtc": "2026-12-17T11:15:28.904333+00:00",
+  "durationMs": 355074,
+  "statusCode": 200,
+  "responseBytes": 41039
+}

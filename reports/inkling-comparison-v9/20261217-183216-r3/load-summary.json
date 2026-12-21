@@ -1,0 +1,28 @@
+{
+  "direct": {
+    "idleGate": {
+      "waitedSec": 40,
+      "timedOut": false
+    },
+    "during": {
+      "samples": 43,
+      "maxRunning": 1,
+      "maxWaiting": 0,
+      "meanRunning": 1.0,
+      "serverTokPerSec": 40.7
+    }
+  },
+  "agent": {
+    "idleGate": {
+      "waitedSec": 40,
+      "timedOut": false
+    },
+    "during": {
+      "samples": 44,
+      "maxRunning": 1,
+      "maxWaiting": 0,
+      "meanRunning": 1.0,
+      "serverTokPerSec": 37.1
+    }
+  }
+}

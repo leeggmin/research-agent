@@ -1,0 +1,15 @@
+capture proxy listening on 127.0.0.1:8999
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0001-direct-bid-self-scan: 200, 235535 ms
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0002-agent-bid-pipeline: 200, 418412 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0003-agent-bid-pipeline: 200, 30845 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0004-agent-bid-pipeline: 200, 50315 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0005-agent-bid-pipeline: 200, 296513 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0006-agent-bid-pipeline: 200, 51052 ms

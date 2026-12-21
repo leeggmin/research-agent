@@ -1,0 +1,9 @@
+bids-direct: own NIA scan
+bids-direct: 2 candidates
+bids-direct: one Inkling call
+{"scanMs": 16021, "documentPrepMs": 1770, "modelMs": 142266, "totalMs": 160057}
+bids-agent: start
+bids-agent: 2 candidates
+bids-agent: done
+C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v8\20261217-152015-r1
+exit=0
