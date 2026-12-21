@@ -4,6 +4,8 @@
 
 2026년 12월 15일부터 18일까지 측정하고, 고치고, 다시 재기를 반복했습니다. 이 글은 그 기록입니다. 어느 방식이 낫다는 결론보다, **무엇을 재서 무엇을 고쳤고 무엇이 효과가 있었는지**를 정리했습니다.
 
+> 코드와 측정 스크립트: [github.com/leeggmin/research-agent](https://github.com/leeggmin/research-agent) (`feature/inkling-agent-comparison` 브랜치). 글의 코드 링크는 바뀌지 않도록 [커밋 9bcfbbe](https://github.com/leeggmin/research-agent/tree/9bcfbbe) 기준으로 걸었습니다.
+
 ## 요약
 
 |                             |                                처음 |          튜닝 후 |
@@ -30,6 +32,8 @@
 
 - **에이전트:** Spring AI로 만든 앱이 모델을 여러 번 부르며 문서 검색·읽기, 웹 검색(Tavily) 도구를 씁니다.
 - **직접 호출(기준선):** 같은 자료를 붙여 모델에 한 번 묻습니다. 도구는 없습니다.
+
+![두 경로: 직접 호출은 모델을 한 번, 에이전트는 도구를 오가며 여러 번 부른다](blog-images/01-two-paths.png)
 
 **지표**
 
@@ -73,6 +77,8 @@
 
 튜닝 1~3은 각 1회, 튜닝 4는 3회 평균입니다.
 
+![튜닝 단계별 에이전트 토큰: 663,254 → 382,536 → 470,597 → 343,280 → 170,977](blog-images/03-tuning-tokens.png)
+
 ### 튜닝 1. 시간 제한 늘리기
 
 긴 제안요청서를 분석하는 마지막 호출이 300초를 넘었습니다. 제한을 600초로 늘리자 실패가 없어졌습니다.
@@ -88,7 +94,7 @@
 - 도구 인수 오류로 같은 도구를 다시 부르는 일이 많았습니다(튜닝 3에서 고침).
 - 잘린 내용을 모델이 다시 읽으러 갔습니다.
 
-입찰 분석에서는 이 기능을 껐습니다.
+입찰 분석에서는 이 기능을 껐습니다. 코드: [ToolHistoryCompactor.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/agent/ToolHistoryCompactor.java)
 
 ### 튜닝 3. 도구 쪽 보정
 
@@ -98,11 +104,15 @@
 - **문서 형식 판별:** 첨부 형식을 확장자가 아니라 내용으로 판별합니다. 읽을 수 없는 파일은 이유를 바로 알려 줍니다.
 - **미리 읽기와 목차:** 공고를 조회할 때 첨부 문서를 미리 읽어 두고, 제안요청서 목차를 위치와 함께 줍니다. 모델이 같은 위치를 겹쳐 읽지 않고 필요한 장으로 바로 갑니다.
 
+코드: [GuardedToolCallback.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/tool/GuardedToolCallback.java)(인수 보정), [BidTextStructure.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/bid/BidTextStructure.java)(목차)
+
 토큰이 27% 줄었습니다. 하지만 품질 문제가 남았습니다. 보고서가 핵심 사실 6~7개를 빠뜨렸고, 한 공고에서는 "제안서 먼저, 가격입찰서 나중"이라는 제출 순서를 뒤집었습니다. 마지막 답을 쓸 때 앞서 읽은 근거가 잘려 있어서, 모델이 긴 추론으로 기억을 되살리다 틀린 것이었습니다.
 
 ### 튜닝 4. 근거 미리 모으기와 정해진 칸
 
 가장 효과가 컸던 변경입니다. 모델에게 찾게 하던 일을 코드로 옮겼습니다.
+
+![튜닝 4 전후의 분석 흐름](blog-images/04-before-after.png)
 
 - **근거 미리 모으기:** 모델을 부르기 전에 코드가 근거를 모아 첫 요청에 넣습니다. 공고당 약 44,000자입니다.
   - 공고 본문
@@ -117,6 +127,12 @@
 - 토큰은 절반이 됐습니다(343,280 → 170,977).
 - 3회 모두 핵심 사실 누락이 없었고, 제출 순서를 뒤집은 보고서도 없었습니다.
 
+같은 공고의 호출별 입력을 보면 차이가 분명합니다. 튜닝 3에서는 13번 호출하며 앞의 내용을 계속 다시 보내 입력 합계가 177,993토큰이었고, 튜닝 4에서는 근거를 한 번에 넣어 37,735토큰이었습니다.
+
+![공고 30270 분석의 호출별 입력 토큰: 튜닝 3은 13번 호출에 합계 177,993, 튜닝 4는 1번 호출에 37,735](blog-images/02-input-accumulation.png)
+
+코드: [BidEvidenceCollector.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/bid/BidEvidenceCollector.java)(근거 수집), [BidReport.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/bid/BidReport.java)(JSON → 보고서), [AgentTask.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/agent/AgentTask.java)(작업별 도구 한도·미리 넣을 내용)
+
 시간은 10%만 줄었습니다. 시간은 출력 길이에 비례하는데, 출력(공고당 8~16k토큰, 그중 추론 2.5~10k토큰)은 크게 줄지 않았기 때문입니다.
 
 ## 3. 측정 튜닝: 조건을 맞추자 차이가 줄었다
@@ -127,6 +143,8 @@
 - **순서 교대:** 홀수 회차는 직접 → 에이전트, 짝수 회차는 반대로 돌렸습니다.
 - **서버 유휴 확인:** 공유 서버라서 다른 사용자 요청이 섞입니다. 실제로 첫 시도는 대기 요청이 14~22개 쌓인 상태에서 돌아, 에이전트가 1,200초 제한에 걸렸습니다. 대기열을 잰 것이라 버렸습니다. 이후로는 실행 요청 1개 이하, 대기 0개가 이어질 때만 시작하고, 측정 중 서버 부하를 기록했습니다.
 - **3회 반복과 같은 품질 검사:** 두 경로 보고서에 같은 사실 검사를 했습니다.
+
+측정 도구: [inkling_capture_proxy.py](https://github.com/leeggmin/research-agent/blob/9bcfbbe/scripts/inkling_capture_proxy.py)(모델 요청·응답 기록), [run_inkling_v10.py](https://github.com/leeggmin/research-agent/blob/9bcfbbe/scripts/run_inkling_v10.py)(회차 실행, 순서 교대, 유휴 대기), [nia_scan.py](https://github.com/leeggmin/research-agent/blob/9bcfbbe/scripts/nia_scan.py)(공고 수집)
 
 결과입니다(3회 평균, 공고 2건 합계).
 
@@ -178,6 +196,8 @@
 - 출력이 비슷해서 시간도 비슷했습니다.
 - 시간은 여기서도 회차마다 크게 흔들렸습니다. 같은 직접 호출이 261초와 684초로 갈렸는데, 출력이 9,702토큰과 26,744토큰으로 달랐기 때문입니다. 서버 속도는 초당 약 39토큰으로 같았습니다.
 
+![최종 비교: 공고별 평균 토큰을 입력과 출력으로 나눈 막대](blog-images/05-final-tokens.png)
+
 ### 품질
 
 블라인드 점수입니다(3회 평균, 100점 만점).
@@ -200,6 +220,7 @@
 - **증상:** 확장자는 `.hwpx`인데 실제로는 구형 HWP인 파일을 "읽을 수 없음"으로 넘겼습니다. 같은 파일에서 Python 추출기는 56,909자를 뽑았습니다.
 - **원인:** 머리말 같은 개체를 HWP 라이브러리(hwplib)에 넘길 때, 문단 번호 생성기 자리에 `null`을 넘겼습니다. 라이브러리가 개체 안의 문단마다 이 값을 불러 예외가 났고, 앱은 문서 전체를 읽을 수 없는 것으로 처리했습니다.
 - **결과:** 고친 뒤 근거가 22,072자에서 36,744자로 늘었고, 점수가 59점에서 78점으로 올랐습니다.
+- **코드:** [수정 커밋 41c5693](https://github.com/leeggmin/research-agent/commit/41c5693), [HwpTextExtractor.java](https://github.com/leeggmin/research-agent/blob/9bcfbbe/src/main/java/com/example/research/bid/HwpTextExtractor.java)
 
 앞의 어떤 튜닝보다 이 버그 하나가 점수에 더 크게 영향을 줬습니다. 실패가 로그에 남지 않아 따로 재현해야 했다는 점도 고칠 거리로 남았습니다.
 
@@ -259,3 +280,9 @@
 - 모델: vLLM에 올린 `inkling-2-mini`(최대 길이 262,144토큰), 샘플링은 서버 기본값
 - 앱: Spring Boot + Spring AI, 웹 검색은 Tavily
 - 기록: 모든 모델 요청과 응답을 캡처 프록시로 저장했습니다.
+
+**더 자세한 기록(저장소 문서)**
+
+- [에이전트 수정 내역](https://github.com/leeggmin/research-agent/blob/9bcfbbe/docs/agent_changes_inkling_branch.md): 튜닝마다 무엇을, 왜 바꿨는지
+- [같은 조건 비교 결과](https://github.com/leeggmin/research-agent/blob/9bcfbbe/docs/inkling_comparison_v9.md): 3절의 측정
+- [최종 비교 결과](https://github.com/leeggmin/research-agent/blob/9bcfbbe/docs/inkling_comparison_v10.md): 4절의 측정과 블라인드 채점, 사실 오류 전체 목록
