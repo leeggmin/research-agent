@@ -1,0 +1,24 @@
+{
+  "30270": {
+    "analysis": {
+      "systemSame": true,
+      "userSame": true
+    },
+    "fit": {
+      "systemSame": true,
+      "headSame": true,
+      "formatSame": true
+    }
+  },
+  "30266": {
+    "analysis": {
+      "systemSame": true,
+      "userSame": true
+    },
+    "fit": {
+      "systemSame": true,
+      "headSame": true,
+      "formatSame": true
+    }
+  }
+}

@@ -1,0 +1,68 @@
+capture proxy listening on 127.0.0.1:8999
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0001-direct-matched-30270-analysis: 200, 374581 ms
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0002-direct-matched-30270-fit: 200, 103818 ms
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0003-direct-matched-30266-analysis: 200, 248304 ms
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0004-direct-matched-30266-fit: 200, 64587 ms
+"POST /control/label HTTP/1.1" 200 -
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0005-agent-bid-pipeline: 200, 325301 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0006-agent-bid-pipeline: 200, 94853 ms
+"POST /v1/chat/completions HTTP/1.1" 200 -
+captured 0007-agent-bid-pipeline: 200, 99865 ms
+"POST /v1/chat/completions HTTP/1.1" 502 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 63290)
+Traceback (most recent call last):
+  File "C:\Python312\Lib\socketserver.py", line 692, in process_request_thread
+    self.finish_request(request, client_address)
+  File "C:\Python312\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "C:\Python312\Lib\socketserver.py", line 761, in __init__
+    self.handle()
+  File "C:\Python312\Lib\http\server.py", line 436, in handle
+    self.handle_one_request()
+  File "C:\Python312\Lib\http\server.py", line 424, in handle_one_request
+    method()
+  File "C:\Users\User\work\2026\research-agent\scripts\inkling_capture_proxy.py", line 104, in do_POST
+    self.end_headers()
+  File "C:\Python312\Lib\http\server.py", line 538, in end_headers
+    self.flush_headers()
+  File "C:\Python312\Lib\http\server.py", line 542, in flush_headers
+    self.wfile.write(b"".join(self._headers_buffer))
+  File "C:\Python312\Lib\socketserver.py", line 840, in write
+    self._sock.sendall(b)
+ConnectionAbortedError: [WinError 10053] 현재 연결은 사용자의 호스트 시스템의 소프트웨어의 의해 중단되었습니다
+----------------------------------------
+"POST /v1/chat/completions HTTP/1.1" 502 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 61118)
+Traceback (most recent call last):
+  File "C:\Python312\Lib\socketserver.py", line 692, in process_request_thread
+    self.finish_request(request, client_address)
+  File "C:\Python312\Lib\socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "C:\Python312\Lib\socketserver.py", line 761, in __init__
+    self.handle()
+  File "C:\Python312\Lib\http\server.py", line 436, in handle
+    self.handle_one_request()
+  File "C:\Python312\Lib\http\server.py", line 424, in handle_one_request
+    method()
+  File "C:\Users\User\work\2026\research-agent\scripts\inkling_capture_proxy.py", line 104, in do_POST
+    self.end_headers()
+  File "C:\Python312\Lib\http\server.py", line 538, in end_headers
+    self.flush_headers()
+  File "C:\Python312\Lib\http\server.py", line 542, in flush_headers
+    self.wfile.write(b"".join(self._headers_buffer))
+  File "C:\Python312\Lib\socketserver.py", line 840, in write
+    self._sock.sendall(b)
+ConnectionAbortedError: [WinError 10053] 현재 연결은 사용자의 호스트 시스템의 소프트웨어의 의해 중단되었습니다
+----------------------------------------

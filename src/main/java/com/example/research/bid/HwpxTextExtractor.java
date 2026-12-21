@@ -26,11 +26,16 @@ public final class HwpxTextExtractor {
     private static final Pattern SECTION = Pattern.compile("Contents/section(\\d+)\\.xml");
     private static final int MAX_ENTRIES = 2_000;
     private static final int MAX_SECTION_BYTES = 64 * 1024 * 1024;
+    private static final byte[] ZIP_SIGNATURE = { 'P', 'K', 3, 4 };
+    private static final byte[] OLE_SIGNATURE = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A,
+            (byte) 0xE1 };
+    private static final byte[] PDF_SIGNATURE = { '%', 'P', 'D', 'F' };
 
     private HwpxTextExtractor() {
     }
 
     public static String extract(byte[] hwpx, int maxChars) {
+        checkFormat(hwpx);
         Map<Integer, byte[]> sections = new TreeMap<>();
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(hwpx))) {
             ZipEntry entry;
@@ -60,6 +65,37 @@ public final class HwpxTextExtractor {
             }
         }
         return text.toString().strip();
+    }
+
+    /**
+     * 파일 앞부분으로 형식을 확인한다. 확장자가 .hwpx여도 실제로는 구형 HWP(OLE)인 첨부가 있어, ZIP으로 열면 항목이 하나도 없는 것처럼 보여
+     * 원인을 알 수 없는 오류가 났다.
+     */
+    static void checkFormat(byte[] data) {
+        if (data == null || data.length < 4) {
+            throw new ExternalApiException("첨부파일이 비어 있습니다.");
+        }
+        if (startsWith(data, OLE_SIGNATURE)) {
+            throw new ExternalApiException("확장자는 .hwpx이지만 실제로는 구형 HWP(OLE) 형식이라 읽을 수 없습니다.");
+        }
+        if (startsWith(data, PDF_SIGNATURE)) {
+            throw new ExternalApiException("확장자는 .hwpx이지만 실제로는 PDF 형식이라 읽을 수 없습니다.");
+        }
+        if (!startsWith(data, ZIP_SIGNATURE)) {
+            throw new ExternalApiException("HWPX(ZIP) 형식이 아니라 읽을 수 없습니다.");
+        }
+    }
+
+    private static boolean startsWith(byte[] data, byte[] prefix) {
+        if (data.length < prefix.length) {
+            return false;
+        }
+        for (int i = 0; i < prefix.length; i++) {
+            if (data[i] != prefix[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void appendSectionText(byte[] xml, StringBuilder out, int maxChars) {

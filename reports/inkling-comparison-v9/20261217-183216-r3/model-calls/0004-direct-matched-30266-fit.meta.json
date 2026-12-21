@@ -1,0 +1,10 @@
+{
+  "label": "direct-matched-30266-fit",
+  "startedAtUtc": "2026-12-17T11:19:42.437779+00:00",
+  "requestBytes": 29630,
+  "path": "/v1/chat/completions",
+  "finishedAtUtc": "2026-12-17T11:20:12.353325+00:00",
+  "durationMs": 29915,
+  "statusCode": 200,
+  "responseBytes": 5074
+}

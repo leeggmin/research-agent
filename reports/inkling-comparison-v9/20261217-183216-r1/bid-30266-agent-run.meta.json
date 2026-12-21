@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:8081/api/research/research-801125c7-c1b9",
+  "method": "GET",
+  "startedAtUtc": "2026-12-17T10:37:12.482316+00:00",
+  "finishedAtUtc": "2026-12-17T10:37:12.509391+00:00",
+  "durationMs": 27,
+  "statusCode": 200,
+  "requestBytes": 0,
+  "responseBytes": 19497
+}

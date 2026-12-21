@@ -1,0 +1,163 @@
+{
+  "research-direct": {
+    "prompt": 162,
+    "completion": 3395,
+    "total": 3557,
+    "reasoning": 875,
+    "durationMs": 107006,
+    "finishReason": "stop",
+    "answerChars": 3897
+  },
+  "research-agent": {
+    "status": "COMPLETED",
+    "stopReason": "FINISHED",
+    "metrics": {
+      "durationMs": 227816,
+      "modelCalls": 8,
+      "toolCalls": 12,
+      "rejectedToolCalls": 0,
+      "promptTokens": 65804,
+      "completionTokens": 8136,
+      "totalTokens": 73940
+    },
+    "sources": 5,
+    "unverifiedCitations": [
+      "https://github.com/microsoft/LangChain4j-for-Beginners/blob/main/04-tools/README.md",
+      "https://github.com/langchain4j/langchain4j/blob/main/docs/docs/tutorials/mcp.md"
+    ],
+    "toolCalls": [
+      {
+        "tool": "searchWeb",
+        "input": "Spring AI documentation tool calling agent 2026",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "LangChain4j tool calling AI Agent Java documentation",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "Spring AI MCP official documentation Model Context Protocol annotations",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "LangChain4j MCP documentation client",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "Spring AI \"ChatClient\" tool calling docs.spring.io",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "LangChain4j docs \"AiServices\" agents tool calling",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/api/mcp/mcp-overview.html",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.spring.io/spring-ai/reference/api/tools.html",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "searchWeb",
+        "input": "docs.langchain4j.dev ai-services tools agents",
+        "outcome": "SUCCESS",
+        "message": "5건"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.langchain4j.dev/when-to-use-what",
+        "outcome": "SUCCESS",
+        "message": "5994자"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://docs.langchain4j.dev/tutorials/agents",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      },
+      {
+        "tool": "readWebPage",
+        "input": "https://spring.io/blog/2026/06/15/spring-ai-composable-tool-calling",
+        "outcome": "SUCCESS",
+        "message": "8000자 (잘림)"
+      }
+    ],
+    "httpMs": 228145
+  },
+  "groups": {
+    "direct-all": {
+      "calls": 1,
+      "prompt": 62345,
+      "completion": 5645,
+      "reasoning": 3916,
+      "total": 67990,
+      "durationMs": 154930,
+      "maxPrompt": 62345
+    },
+    "analysis-30270": {
+      "calls": 13,
+      "prompt": 177993,
+      "completion": 11400,
+      "reasoning": 7306,
+      "total": 189393,
+      "durationMs": 285352,
+      "maxPrompt": 20833
+    },
+    "fit-30270": {
+      "calls": 1,
+      "prompt": 8452,
+      "completion": 1740,
+      "reasoning": 1352,
+      "total": 10192,
+      "durationMs": 39539,
+      "maxPrompt": 8452
+    },
+    "analysis-30266": {
+      "calls": 6,
+      "prompt": 107510,
+      "completion": 24223,
+      "reasoning": 18202,
+      "total": 131733,
+      "durationMs": 595048,
+      "maxPrompt": 28671
+    },
+    "fit-30266": {
+      "calls": 1,
+      "prompt": 10513,
+      "completion": 1449,
+      "reasoning": 1086,
+      "total": 11962,
+      "durationMs": 35095,
+      "maxPrompt": 10513
+    }
+  },
+  "bid-direct-timing": {
+    "scanMs": 16440,
+    "documentPrepMs": 2528,
+    "modelMs": 154948,
+    "totalMs": 173916
+  },
+  "bid-agent-wall": {
+    "durationMs": 972790
+  },
+  "bid-agent-scan-time": {
+    "durationMs": 15504
+  }
+}

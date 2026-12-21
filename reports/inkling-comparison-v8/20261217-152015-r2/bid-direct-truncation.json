@@ -1,0 +1,42 @@
+[
+  {
+    "bcIdx": "30270",
+    "noticeOriginalChars": 19299,
+    "noticeProvidedChars": 14000,
+    "rfpName": "제안요청서_2027년_온라인_디지털배움터_플랫폼_운영·유지보수_사업_F.hwpx",
+    "rfpOriginalChars": 116969,
+    "rfpProvidedChars": 24000,
+    "documents": [
+      {
+        "name": "공고서(국가SW，중기간，20억미만，서면，긴급，하도급지킴이)2027년_온라인_디지털배움터_플랫폼_운영·유지보수.hwpx",
+        "chars": 0,
+        "unsupported": "BadZipFile: File is not a zip file"
+      },
+      {
+        "name": "제안요청서_2027년_온라인_디지털배움터_플랫폼_운영·유지보수_사업_F.hwpx",
+        "chars": 116969,
+        "unsupported": null
+      }
+    ]
+  },
+  {
+    "bcIdx": "30266",
+    "noticeOriginalChars": 20239,
+    "noticeProvidedChars": 14000,
+    "rfpName": "[제안요청서]_2027년_AI데이터안심활용지원센터_운영_및_유지보수_수정본_구매협의.hwpx",
+    "rfpOriginalChars": 98244,
+    "rfpProvidedChars": 24000,
+    "documents": [
+      {
+        "name": "[제안요청서]_2027년_AI데이터안심활용지원센터_운영_및_유지보수_수정본_구매협의.hwpx",
+        "chars": 98244,
+        "unsupported": null
+      },
+      {
+        "name": "재공고서(국가SW,중기간,20억미만,발표,긴급,차등)_정보시스템유지관리서비스.hwpx",
+        "chars": 22768,
+        "unsupported": null
+      }
+    ]
+  }
+]

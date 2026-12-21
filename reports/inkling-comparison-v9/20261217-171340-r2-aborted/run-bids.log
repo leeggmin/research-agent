@@ -1,0 +1,3 @@
+$ scripts/compare_inkling_v4.py bids-agent --out C:\Users\User\work\2026\research-agent\reports\inkling-comparison-v9\20261217-171340-r2 --analysis-dir C:\Users\User\work\2026\research-agent\reports\compare-bids-v9-r2
+bids-agent: start
+bids-agent: 2 candidates

@@ -1,0 +1,49 @@
+{
+  "profile": {
+    "include": [
+      "AI",
+      "인공지능",
+      "SaaS",
+      "플랫폼",
+      "클라우드",
+      "웹",
+      "웹개발"
+    ],
+    "exclude": [
+      "임차",
+      "복합기",
+      "인쇄",
+      "홍보"
+    ]
+  },
+  "log": {
+    "pagesRead": 3,
+    "noticesSeen": 30,
+    "detailsFetched": 27,
+    "excludedByTitle": 2
+  },
+  "candidates": [
+    {
+      "bcIdx": "30270",
+      "title": "[조달입찰공고] 2027년 온라인 디지털배움터 플랫폼 운영·유지보수",
+      "postedDate": "2026-12-09",
+      "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=78336&bcIdx=30270&parentSeq=30270",
+      "deadline": "2026-12-18T10:00:00",
+      "budget": "사업금액 228,684,820원(부가가치세 포함)",
+      "matchedKeywords": [
+        "플랫폼"
+      ]
+    },
+    {
+      "bcIdx": "30266",
+      "title": "[조달입찰공고(재공고)] 2027년 AI데이터안심활용센터 운영 및 유지보수",
+      "postedDate": "2026-12-08",
+      "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=78336&bcIdx=30266&parentSeq=30266",
+      "deadline": "2026-12-22T10:00:00",
+      "budget": "사업금액 1,439,497,078원(부가가치세 포함)",
+      "matchedKeywords": [
+        "AI"
+      ]
+    }
+  ]
+}

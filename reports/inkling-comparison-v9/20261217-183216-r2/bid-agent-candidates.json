@@ -1,0 +1,67 @@
+{
+  "running": true,
+  "progress": "분석 중 (1/2): [조달입찰공고] 2027년 온라인 디지털배움터 플랫폼 운영·유지보수",
+  "lastRunAt": null,
+  "lastError": null,
+  "scannedAt": "2026-12-17T10:38:15.506324300Z",
+  "profile": {
+    "include": [
+      "AI",
+      "인공지능",
+      "SaaS",
+      "플랫폼",
+      "클라우드",
+      "웹",
+      "웹개발"
+    ],
+    "exclude": [
+      "임차",
+      "복합기",
+      "인쇄",
+      "홍보"
+    ]
+  },
+  "scheduled": false,
+  "cron": "0 30 9 * * *",
+  "zone": "Asia/Seoul",
+  "items": [
+    {
+      "bcIdx": "30270",
+      "title": "[조달입찰공고] 2027년 온라인 디지털배움터 플랫폼 운영·유지보수",
+      "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=78336&bcIdx=30270&parentSeq=30270",
+      "postedDate": "2026-12-09",
+      "deadline": "2026-12-18T10:00:00",
+      "budget": "사업금액 228,684,820원(부가가치세 포함)",
+      "matchedKeywords": [
+        "플랫폼"
+      ],
+      "status": "PENDING",
+      "fitScore": null,
+      "fitReason": null,
+      "summary": [],
+      "analysisPartial": false,
+      "assessedProfile": null,
+      "error": null,
+      "updatedAt": null
+    },
+    {
+      "bcIdx": "30266",
+      "title": "[조달입찰공고(재공고)] 2027년 AI데이터안심활용센터 운영 및 유지보수",
+      "url": "https://www.nia.or.kr/site/nia_kor/ex/bbs/View.do?cbIdx=78336&bcIdx=30266&parentSeq=30266",
+      "postedDate": "2026-12-08",
+      "deadline": "2026-12-22T10:00:00",
+      "budget": "사업금액 1,439,497,078원(부가가치세 포함)",
+      "matchedKeywords": [
+        "AI"
+      ],
+      "status": "PENDING",
+      "fitScore": null,
+      "fitReason": null,
+      "summary": [],
+      "analysisPartial": false,
+      "assessedProfile": null,
+      "error": null,
+      "updatedAt": null
+    }
+  ]
+}

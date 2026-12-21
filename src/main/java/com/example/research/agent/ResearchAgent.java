@@ -32,6 +32,7 @@ import com.example.research.state.ResearchRunState;
 import com.example.research.state.ResearchStatus;
 import com.example.research.state.StopReason;
 import com.example.research.state.ToolCallRecord;
+import com.example.research.tool.GuardedToolCallback;
 import com.example.research.tool.ResearchToolsFactory;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -57,6 +58,8 @@ public class ResearchAgent {
     private final Clock clock;
     private final Resource systemPrompt;
     private final Semaphore runPermits;
+    private final ToolHistoryCompactor compactor;
+    private static final ToolHistoryCompactor NO_COMPACTION = new ToolHistoryCompactor(null);
 
     public ResearchAgent(ChatClient chatClient, ResearchToolsFactory toolsFactory, ReportService reportService,
             ResearchRunRepository repository, ResearchProperties properties,
@@ -72,6 +75,7 @@ public class ResearchAgent {
         this.clock = clock;
         this.systemPrompt = systemPrompt;
         this.runPermits = new Semaphore(Math.max(1, properties.agent().maxConcurrentRuns()));
+        this.compactor = new ToolHistoryCompactor(properties.history());
     }
 
     public ResearchResponse research(String query) {
@@ -97,16 +101,17 @@ public class ResearchAgent {
 
     private ResearchResponse execute(String query, AgentTask task) {
         String runId = "research-" + UUID.randomUUID().toString().substring(0, 13);
-        ResearchRunState state = new ResearchRunState(runId, query, properties.agent(), clock);
+        ResearchRunState state = new ResearchRunState(runId, query, budget(task), clock);
         log.info("[{}] 조사 시작 (maxToolCalls={}, timeout={})", runId, state.maxToolCalls(), properties.agent().timeout());
 
         Future<ChatResponse> future = executor.submit(() -> chatClient.prompt()
                 .system(s -> s.text(task.systemPrompt())
+                        .params(task.systemParams())
                         .param("maxToolCalls", state.maxToolCalls())
                         .param("today", LocalDate.now(clock).toString()))
-                .user(query)
-                .tools(task.tools().apply(state))
-                .advisors(new AgentGuardAdvisor(state))
+                .user(task.context() == null ? query : query + "\n\n" + task.context().apply(state))
+                .tools((Object[]) GuardedToolCallback.wrap(state, task.tools().apply(state)))
+                .advisors(new AgentGuardAdvisor(state, task.compactHistory() ? compactor : NO_COMPACTION))
                 .call()
                 .chatResponse());
 
@@ -145,6 +150,9 @@ public class ResearchAgent {
         }
 
         String reportText = extractText(chatResponse);
+        if (reportText != null && task.renderer() != null) {
+            reportText = task.renderer().apply(reportText);
+        }
         ResearchStatus status;
         FinalReport report;
         if (stopReason == null && reportText != null) {
@@ -176,6 +184,15 @@ public class ResearchAgent {
                 runId, status, stopReason, durationMs, metrics.modelCalls(), metrics.toolCalls(),
                 metrics.rejectedToolCalls(), metrics.totalTokens());
         return response;
+    }
+
+    private ResearchProperties.Agent budget(AgentTask task) {
+        ResearchProperties.Agent agent = properties.agent();
+        if (task.maxToolCalls() == null) {
+            return agent;
+        }
+        return new ResearchProperties.Agent(task.maxToolCalls(), agent.maxModelCalls(), agent.timeout(),
+                agent.finalAnswerReserve(), agent.maxConcurrentRuns(), agent.maxStoredRuns());
     }
 
     private static String extractText(ChatResponse response) {
